@@ -100,7 +100,7 @@ static func simulate(config: Dictionary, rng: RandomNumberGenerator) -> Dictiona
 	_award_motm(home, away)
 
 	return {
-		"engine": "individual-spatial-v3",
+		"engine": MatchTypesScript.ENGINE_VERSION,
 		"pitch": {"length_m":60.0,"width_m":40.0,"goal_width_m":5.0,"goal_height_m":2.0,"offside":false},
 		"home_goals": home_goals,
 		"settings_version": MatchSimConfigScript.CONFIG_VERSION,

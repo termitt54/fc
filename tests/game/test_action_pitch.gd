@@ -74,11 +74,19 @@ func run() -> void:
 			p.current_ability=1 if side=="home" else 100
 			p.potential_ability=100
 			MatchRatings.invalidate(p)
+	var total_goals := 0
+	var total_saves := 0
 	for j in 12:
 		var actual := MatchEngine.simulate(cfg.duplicate(true),random(67200+j))
 		var changed := MatchEngine.simulate(mutated.duplicate(true),random(67200+j))
 		check(actual==changed,"CA, PA and reputation cannot alter any match event or statistic")
 		validate(actual)
+		total_goals += int(actual.home_goals) + int(actual.away_goals)
+		for side in ["home_team", "away_team"]:
+			for player in actual[side].players:
+				total_saves += int(player.saves)
+	check(total_saves >= 12 * 2 * 8, "balanced fixtures average at least eight saves per side: %.2f" % (total_saves / 24.0))
+	check(total_goals >= 12 * 2 and total_goals <= 12 * 7, "more saves keep balanced fixtures within two to seven goals per match: %.2f" % (total_goals / 12.0))
 	# One phase with fixed active players: unused bench skills cannot enter any action.
 	var lineup_a := MatchEngine._select_lineup(cfg.home,random(25),cfg.away)
 	var lineup_b := MatchEngine._select_lineup(cfg.away,random(26),cfg.home)

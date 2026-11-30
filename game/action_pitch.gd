@@ -271,7 +271,10 @@ func shoot(assist: int,second: float,penalty: bool = false) -> bool:
 	if keeper>=0:
 		var g: Dictionary = actors[keeper]
 		var plane := maxf(0.5,absf(float(g.x)-float(u.x)))
-		var speed := (14+0.4*ability)*sqrt(knob("shot_conversion_base",MatchTypes.SHOT_CONVERSION_BASE)/MatchTypes.SHOT_CONVERSION_BASE)
+		var speed := (14+0.4*ability)*sqrt(
+			knob("shot_conversion_base",MatchTypes.SHOT_CONVERSION_BASE)
+			* Rules.SHOT_SPEED_FACTOR / MatchTypes.SHOT_CONVERSION_BASE
+		)
 		var flight := plane/maxf(speed,1.0)
 		var available := maxf(0.0,flight+(0.0 if penalty else 0.08)-Rules.reaction_delay(skill(g,REFLEX)))
 		var at_keeper: float = float(u.y)+(target-float(u.y))*clampf(plane/maxf(absf(gx-float(u.x)),0.5),0,1)
@@ -370,8 +373,14 @@ func run_phase(start: int) -> void:
 		var shot_preference := maxf(0.05,1+(float(Rules.STYLE_SHOT_PREFERENCE.get(str(team.style),1))-1)*knob("tactics_influence",1))
 		# After winning possession, prefer a combination over a rushed distance shot.
 		# A clear chance close to goal remains available without an earlier pass.
-		var combination := 1.0 if assist>0 or d<3.5 else 0.01
-		if (u.slot!="GK" or progress(u)>length*0.15) and d<length*0.32 and rng.randf()<clampf((0.07+(length*0.32-d)*0.025)*shot_preference*combination*knob("chance_create_base",MatchTypes.CHANCE_CREATE_BASE)/MatchTypes.CHANCE_CREATE_BASE,0.001,0.45):
+		var combination := 1.0 if assist>0 or d<3.5 else Rules.UNASSISTED_SHOT_FACTOR
+		var shooting_range := length * Rules.SHOT_RANGE_FRACTION
+		if ((u.slot!="GK" or progress(u)>length*0.15) and d<shooting_range
+			and rng.randf()<clampf(
+				(0.07+(shooting_range-d)*0.025)*shot_preference*combination*Rules.SHOT_FREQUENCY_FACTOR
+				* knob("chance_create_base",MatchTypes.CHANCE_CREATE_BASE)/MatchTypes.CHANCE_CREATE_BASE,
+				0.001,0.45
+			)):
 			if defender>=0 and close<2.2:
 				var blocking: Dictionary = actors[defender]
 				var defence := skill(blocking,EXITS if blocking.slot=="GK" else DEFEND)

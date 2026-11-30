@@ -164,7 +164,7 @@ func _test_report() -> void:
 	var fixture := _fixture()
 	var report := MatchEngineScript.simulate({"home":fixture["spec"],"away":fixture["spec"],"neutral":true},fixture["rng"])
 	var compact := MatchDay._compact_report(report)
-	check(compact.get("engine","")=="individual-spatial-v3" and compact.home.has("actions"),"Match report preserves action-engine version and actual actions")
+	check(compact.get("engine","")==MatchTypes.ENGINE_VERSION and compact.home.has("actions"),"Match report preserves action-engine version and actual actions")
 	check(compact["home"].get("starting_condition",0)==100.0,"Match report preserves pre-match readiness")
 	check(compact["home"].get("starting_keeper",{}).get("native",false),"Match report identifies starting goalkeeper")
 	check(compact["home"]["starting_keeper"]["player_id"]>0,"Match report preserves goalkeeper ID")

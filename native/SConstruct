@@ -1,7 +1,7 @@
 from pathlib import Path
 root = Path(Dir(".").abspath).parent
 cpp = str(root / "tools" / ".native-runtime" / "godot-cpp")
-library_name = ARGUMENTS.pop("library_name", "fc_sim_core_v5_attraction")
+library_name = ARGUMENTS.pop("library_name", "fc_sim_core_v5_shot_balance")
 env = SConscript(cpp + "/SConstruct")
 env.Append(CPPPATH=["src"])
 env.Append(CXXFLAGS=["-ffp-contract=off", "-fno-fast-math", "-std=c++20"])

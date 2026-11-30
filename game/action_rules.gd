@@ -10,6 +10,11 @@ const OFFSIDE := false
 const DUEL_SLOPE := 0.15
 # These alter the choice to shoot, never the outcome of a shot.
 const STYLE_SHOT_PREFERENCE := {"attacking":0.65,"defensive":0.59}
+const SHOT_RANGE_FRACTION := 0.43
+const UNASSISTED_SHOT_FACTOR := 0.32
+const SHOT_FREQUENCY_FACTOR := 2.6
+# Give the keeper more time against the broader mix of open-play shots.
+const SHOT_SPEED_FACTOR := 0.17 / 0.30
 const MIDFIELD_ATTACK_DEPTH_BASE := 0.505
 const MIDFIELD_ATTACK_DEPTH_SPAN := 0.39
 const DEFENDER_ATTACK_RUN_SPAN := 0.86

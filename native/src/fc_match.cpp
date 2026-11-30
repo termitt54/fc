@@ -870,7 +870,7 @@ class FCMatchKernel {
             motm["motm"] = true;
         mark("play_ms");
         FastDict result;
-        result["engine"] = "individual-spatial-v3";
+        result["engine"] = mc["ENGINE_VERSION"];
         FastDict pitch; pitch["length_m"]=60.0; pitch["width_m"]=40.0; pitch["goal_width_m"]=5.0; pitch["goal_height_m"]=2.0; pitch["offside"]=false;
         result["pitch"] = pitch;
         result["home_goals"] = hg;

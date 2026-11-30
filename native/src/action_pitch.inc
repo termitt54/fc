@@ -42,6 +42,7 @@ const char *q_stat(int k) {
     return names[k];
 }
 double q_length = 60, q_width = 40, q_goal_width = 5, q_goal_height = 2, q_penalty_distance = 8;
+double q_shot_speed_factor = 1;
 bool q_offside = false, q_trace = false;
 int q_second_assist=0;
 double q_attr(FastDict p, const char *group, const char *key, double fallback = 10) {
@@ -349,7 +350,7 @@ bool q_shot(std::vector<QActor> &a, int &owner, int assist, double second, bool 
     if (keeper >= 0) {
         QActor &g = a[keeper];
         double plane = std::max(0.5, std::abs(g.x - u.x));
-        double speed = (14 + 0.4 * skill) * std::sqrt(k("shot_conversion_base", "SHOT_CONVERSION_BASE") /
+        double speed = (14 + 0.4 * skill) * std::sqrt(k("shot_conversion_base", "SHOT_CONVERSION_BASE") * q_shot_speed_factor /
                                                       c("SHOT_CONVERSION_BASE"));
         double flight = plane / std::max(speed, 1.0);
         double available =
@@ -407,6 +408,12 @@ bool q_shot(std::vector<QActor> &a, int &owner, int assist, double second, bool 
 void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
     q_home = home;
     q_away = away;
+    FastDict actions = core.data["action_constants"];
+    FastDict preferences = sub(actions, "STYLE_SHOT_PREFERENCE");
+    const double shooting_range = q_length * n(actions, "SHOT_RANGE_FRACTION", 0.43);
+    const double unassisted_shot = n(actions, "UNASSISTED_SHOT_FACTOR", 0.32);
+    const double shot_frequency = n(actions, "SHOT_FREQUENCY_FACTOR", 2.6);
+    q_shot_speed_factor = n(actions, "SHOT_SPEED_FACTOR", 0.17 / 0.30);
     for (int side = 0; side < 2; ++side) {
         FastDict team = side == 0 ? home : away;
         auto &plan = q_plans[side];
@@ -420,7 +427,6 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
             clamp(1.4 / std::max(n(sub(team, "profile"), "tempo", 1), 0.4) * c("CHANCES_PER_PHASE") /
                       std::max(k("chances_per_phase", "CHANCES_PER_PHASE"), 0.1),
                   0.4, 8.0);
-        FastDict actions = core.data["action_constants"], preferences = sub(actions, "STYLE_SHOT_PREFERENCE");
         plan.midfield_base=n(actions,"MIDFIELD_ATTACK_DEPTH_BASE",0.505);
         plan.midfield_span=n(actions,"MIDFIELD_ATTACK_DEPTH_SPAN",0.39);
         plan.defender_run=n(actions,"DEFENDER_ATTACK_RUN_SPAN",0.86);
@@ -492,9 +498,9 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
             }
             continue;
         }
-        double combination=(assist>0 || distance<3.5)?1.0:0.01;
-        if ((u.slot != "GK" || q_progress(u)>q_length*0.15) && distance < q_length * 0.32 &&
-            rng->randf() < clamp((0.07 + (q_length * 0.32 - distance) * 0.025) * q_plans[side].shooting * combination *
+        double combination = (assist > 0 || distance < 3.5) ? 1.0 : unassisted_shot;
+        if ((u.slot != "GK" || q_progress(u)>q_length*0.15) && distance < shooting_range &&
+            rng->randf() < clamp((0.07 + (shooting_range - distance) * 0.025) * q_plans[side].shooting * combination * shot_frequency *
                                      k("chance_create_base", "CHANCE_CREATE_BASE") / c("CHANCE_CREATE_BASE"),
                                  0.001, 0.45)) {
             if (defender >= 0 && close < 2.2) {

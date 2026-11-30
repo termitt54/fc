@@ -6,6 +6,7 @@ extends RefCounted
 ## tests/game/test_match_engine.gd guards the default targets.
 
 
+const ENGINE_VERSION := "individual-spatial-v4"
 const PHASE_MINUTES := 5
 const HALF_MINUTES := 25
 const PHASES_PER_HALF := 5
