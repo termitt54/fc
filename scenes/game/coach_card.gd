@@ -365,7 +365,7 @@ func _career_row(entry: Dictionary, zebra: bool) -> PanelContainer:
 	var row := PanelContainer.new()
 	row.add_theme_stylebox_override(
 		"panel",
-		WeTokens.fill(Color(1, 1, 1, 0.03) if zebra else Color(0, 0, 0, 0), 6, 8, 6)
+		WeTokens.table_row(zebra)
 	)
 	var cols := VBoxContainer.new()
 	cols.add_theme_constant_override("separation", 0)

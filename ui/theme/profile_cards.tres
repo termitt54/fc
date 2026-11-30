@@ -1,0 +1,49 @@
+[gd_resource type="Theme" load_steps=5 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/Inter-Regular.otf" id="1_regular"]
+[ext_resource type="FontFile" path="res://assets/fonts/Inter-SemiBold.otf" id="2_semibold"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_header"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.137, 0.145, 0.153, 1)
+border_width_left = 3
+border_color = Color(0.66, 0.76, 0.88, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_section"]
+content_margin_left = 12.0
+content_margin_top = 12.0
+content_margin_right = 12.0
+content_margin_bottom = 12.0
+bg_color = Color(0.092, 0.097, 0.104, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.91, 0.91, 0.10)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
+
+[resource]
+default_font = ExtResource("1_regular")
+default_font_size = 13
+ProfileHeader/base_type = &"PanelContainer"
+ProfileHeader/styles/panel = SubResource("StyleBoxFlat_header")
+ProfilePanel/base_type = &"PanelContainer"
+ProfilePanel/styles/panel = SubResource("StyleBoxFlat_section")
+ProfileTitle/base_type = &"Label"
+ProfileTitle/colors/font_color = Color(0.91, 0.91, 0.91, 1)
+ProfileTitle/font_sizes/font_size = 26
+ProfileTitle/fonts/font = ExtResource("2_semibold")
+ProfileHeading/base_type = &"Label"
+ProfileHeading/colors/font_color = Color(0.91, 0.91, 0.91, 1)
+ProfileHeading/font_sizes/font_size = 15
+ProfileHeading/fonts/font = ExtResource("2_semibold")

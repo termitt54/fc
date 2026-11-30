@@ -648,16 +648,16 @@ func _make_unit_section(title: String, content: Control) -> PanelContainer:
 	col.add_child(title_row)
 
 	var accent := ColorRect.new()
-	accent.custom_minimum_size = Vector2(3, 12)
-	accent.color = WeTokens.ACCENT
+	accent.custom_minimum_size = Vector2(2, 12)
+	accent.color = WeTokens.BORDER_STRONG
 	accent.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(accent)
 
 	var title_label := Label.new()
-	title_label.text = title.to_upper()
+	title_label.text = title
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_label.add_theme_color_override("font_color", WeTokens.TEXT_MUTED)
-	title_label.add_theme_font_size_override("font_size", 10)
+	title_label.add_theme_font_size_override("font_size", 12)
 	title_row.add_child(title_label)
 
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL

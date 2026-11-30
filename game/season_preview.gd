@@ -19,7 +19,7 @@ const SIMS := 400
 const TABLE_NOISE := 0.04
 const KNOCKOUT_SHARPNESS := 11.0
 
-const XI_SIZE := 11
+const STARTER_COUNT := TacticTypes.MATCH_OUTFIELD + 1
 const DEPTH_SIZE := 6
 
 ## Regular season: the squad plays itself into the table.
@@ -277,17 +277,16 @@ static func _division_pools(unit: Dictionary, clubs: Array) -> Array:
 
 
 static func _playoff_teams(unit: Dictionary) -> int:
-	if NationalTeams.is_unit(unit):
-		return maxi(0, int(unit.get("playoff", {}).get("teams", 0)))
+	var playoff: Dictionary = unit.get("playoff", {})
+	if not bool(playoff.get("enabled", true)):
+		return 0
 	var rules: Dictionary = unit.get("rules", {})
-	if rules.has("teams_playoff"):
-		return maxi(0, int(rules.get("teams_playoff", 0)))
-	return maxi(0, int(unit.get("playoff", {}).get("teams", 0)))
+	return maxi(0, int(playoff.get("teams", rules.get("teams_playoff", 0))))
 
 
 static func _playoff_scope(unit: Dictionary) -> String:
 	var rules: Dictionary = unit.get("rules", {})
-	var raw: Variant = rules.get("playoff_scope", unit.get("playoff", {}).get("scope", UnitRepository.PLAYOFF_SCOPE_DEFAULT))
+	var raw: Variant = unit.get("playoff", {}).get("scope", rules.get("playoff_scope", UnitRepository.PLAYOFF_SCOPE_DEFAULT))
 	return UnitRepository.normalize_scope(raw, UnitRepository.PLAYOFF_SCOPE_DEFAULT)
 
 
@@ -691,19 +690,19 @@ static func _squad_quality(players: Array) -> float:
 		return 0.45
 	ratings.sort()
 	ratings.reverse()
-	var xi_n := mini(XI_SIZE, ratings.size())
-	var xi := 0.0
-	for i in xi_n:
-		xi += float(ratings[i])
-	xi /= float(xi_n)
-	var depth := xi
-	var depth_n := mini(DEPTH_SIZE, ratings.size() - xi_n)
+	var starter_count := mini(STARTER_COUNT, ratings.size())
+	var starters := 0.0
+	for i in starter_count:
+		starters += float(ratings[i])
+	starters /= float(starter_count)
+	var depth := starters
+	var depth_n := mini(DEPTH_SIZE, ratings.size() - starter_count)
 	if depth_n > 0:
 		var sum := 0.0
 		for i in depth_n:
-			sum += float(ratings[xi_n + i])
+			sum += float(ratings[starter_count + i])
 		depth = sum / float(depth_n)
-	return clampf((xi * 0.82 + depth * 0.18) / 100.0, 0.05, 1.0)
+	return clampf((starters * 0.82 + depth * 0.18) / 100.0, 0.05, 1.0)
 
 
 static func _coach_quality(coach: Dictionary) -> float:

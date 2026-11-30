@@ -340,16 +340,16 @@ func _build_chrome() -> void:
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_theme_stylebox_override(
 		"panel",
-		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_MD, 0)
+		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_MD, 4)
 	)
 	add_child(panel)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
+	box.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	panel.add_child(box)
 
 	var header_wrap := PanelContainer.new()
-	header_wrap.add_theme_stylebox_override("panel", WeTokens.fill(Color(0, 0, 0, 0.22), 0, 8, 6))
+	header_wrap.add_theme_stylebox_override("panel", WeTokens.table_header())
 	box.add_child(header_wrap)
 	_header_host = HBoxContainer.new()
 	_header_host.add_theme_constant_override("separation", 10)
@@ -363,7 +363,7 @@ func _build_chrome() -> void:
 
 	_list_host = VBoxContainer.new()
 	_list_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list_host.add_theme_constant_override("separation", 0)
+	_list_host.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	_scroll.add_child(_list_host)
 	_build_pager(box)
 
@@ -517,7 +517,7 @@ func _make_row(row: Dictionary, zebra: bool) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
 		"panel",
-		WeTokens.fill(Color(1, 1, 1, 0.03) if zebra else Color(0, 0, 0, 0), 0, 8, 5)
+		WeTokens.table_row(zebra, false)
 	)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 10)

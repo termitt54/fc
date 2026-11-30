@@ -33,13 +33,13 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 14
+theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 18
+theme_override_constants/margin_bottom = 16
 
 [node name="VBox" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="HeaderCard" type="PanelContainer" parent="Margin/VBox"]
 unique_name_in_owner = true
@@ -48,13 +48,13 @@ layout_mode = 2
 [node name="HeaderPad" type="MarginContainer" parent="Margin/VBox/HeaderCard"]
 layout_mode = 2
 theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 6
+theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 6
+theme_override_constants/margin_bottom = 8
 
 [node name="Header" type="HBoxContainer" parent="Margin/VBox/HeaderCard/HeaderPad"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 alignment = 1
 
 [node name="TournamentSelect" parent="Margin/VBox/HeaderCard/HeaderPad/Header" instance=ExtResource("4_select")]
@@ -158,7 +158,7 @@ size_flags_vertical = 4
 layout_mode = 2
 theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 4
-theme_override_constants/margin_right = 10
+theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 4
 
 [node name="DayRow" type="HBoxContainer" parent="Margin/VBox/HeaderCard/HeaderPad/Header/ClockFrame/ClockPad"]
@@ -169,7 +169,7 @@ theme_override_constants/separation = 8
 [node name="SeasonLabel" type="Label" parent="Margin/VBox/HeaderCard/HeaderPad/Header/ClockFrame/ClockPad/DayRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.97, 0.98, 1)
+theme_override_colors/font_color = Color(0.91, 0.91, 0.91, 1)
 theme_override_font_sizes/font_size = 13
 text = "Сезон 1"
 vertical_alignment = 1
@@ -178,7 +178,7 @@ vertical_alignment = 1
 unique_name_in_owner = true
 custom_minimum_size = Vector2(76, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.32, 0.86, 0.74, 1)
+theme_override_colors/font_color = Color(0.66, 0.76, 0.88, 1)
 theme_override_font_sizes/font_size = 13
 text = "День -2"
 vertical_alignment = 1
@@ -186,7 +186,7 @@ vertical_alignment = 1
 [node name="TotalDaysLabel" type="Label" parent="Margin/VBox/HeaderCard/HeaderPad/Header/ClockFrame/ClockPad/DayRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.52, 0.6, 0.66, 1)
+theme_override_colors/font_color = Color(0.61, 0.61, 0.61, 1)
 theme_override_font_sizes/font_size = 12
 text = "из 1"
 vertical_alignment = 1
@@ -216,10 +216,16 @@ script = ExtResource("3_button")
 kind = 0
 text = "Новый сезон"
 
-[node name="TabBar" type="HBoxContainer" parent="Margin/VBox"]
+[node name="TabTrack" type="PanelContainer" parent="Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+
+[node name="TabBar" type="HBoxContainer" parent="Margin/VBox/TabTrack"]
 unique_name_in_owner = true
 layout_mode = 2
 script = ExtResource("5_tabs")
+compact = true
 
 [node name="Body" type="PanelContainer" parent="Margin/VBox"]
 unique_name_in_owner = true
@@ -228,9 +234,9 @@ size_flags_vertical = 3
 
 [node name="BodyMargin" type="MarginContainer" parent="Margin/VBox/Body"]
 layout_mode = 2
-theme_override_constants/margin_left = 14
+theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 14
+theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 12
 
 [node name="Scroll" type="ScrollContainer" parent="Margin/VBox/Body/BodyMargin"]
@@ -248,7 +254,7 @@ theme_override_constants/separation = 12
 [node name="EmptyState" type="Label" parent="Margin/VBox/Body/BodyMargin/Scroll/Content"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.52, 0.6, 0.66, 1)
+theme_override_colors/font_color = Color(0.61, 0.61, 0.61, 1)
 theme_override_font_sizes/font_size = 14
 text = ""
 autowrap_mode = 3

@@ -1,37 +1,37 @@
 class_name WeTokens
 extends RefCounted
-## Shared design tokens — deeper surfaces, soft volume, teal accent.
+## Neutral graphite surfaces with a muted blue accent for active controls and data.
 
+const BG := Color(0.102, 0.102, 0.102, 1)
+const BG_DEEP := Color(0.078, 0.078, 0.078, 1)
+const SURFACE := Color(0.135, 0.135, 0.135, 1)
+const SURFACE_RAISED := Color(0.173, 0.173, 0.173, 1)
+const INSET := Color(0.09, 0.09, 0.09, 1)
 
-# Atmosphere: cool slate, not pure black.
-const BG := Color(0.09, 0.11, 0.145, 1.0)
-const BG_DEEP := Color(0.07, 0.085, 0.12, 1.0)
-const SURFACE := Color(0.145, 0.17, 0.22, 1.0)
-const SURFACE_RAISED := Color(0.18, 0.21, 0.27, 1.0)
-const INSET := Color(0.1, 0.125, 0.17, 1.0)
+const BORDER := Color(0.91, 0.91, 0.91, 0.10)
+const BORDER_STRONG := Color(0.91, 0.91, 0.91, 0.19)
+const BORDER_FOCUS := Color(0.66, 0.76, 0.88, 0.72)
 
-const BORDER := Color(0.55, 0.72, 0.78, 0.14)
-const BORDER_STRONG := Color(0.55, 0.72, 0.78, 0.28)
-const BORDER_FOCUS := Color(0.35, 0.82, 0.72, 0.55)
+const TEXT := Color(0.91, 0.91, 0.91, 1)
+const TEXT_MUTED := Color(0.73, 0.73, 0.73, 1)
+const TEXT_DIM := Color(0.61, 0.61, 0.61, 1)
 
-const TEXT := Color(0.95, 0.97, 0.98, 1.0)
-const TEXT_MUTED := Color(0.72, 0.8, 0.84, 1.0)
-const TEXT_DIM := Color(0.52, 0.6, 0.66, 1.0)
+const ACCENT := Color(0.66, 0.76, 0.88, 1)
+const ACCENT_DIM := Color(0.56, 0.66, 0.79, 1)
+const ACCENT_SOFT := Color(0.66, 0.76, 0.88, 0.09)
+const ACCENT_SOFT_STRONG := Color(0.66, 0.76, 0.88, 0.15)
 
-# Teal — pitch / freshness, not purple.
-const ACCENT := Color(0.32, 0.86, 0.74, 1.0)
-const ACCENT_DIM := Color(0.22, 0.62, 0.55, 1.0)
-const ACCENT_SOFT := Color(0.28, 0.78, 0.68, 0.18)
-const ACCENT_SOFT_STRONG := Color(0.28, 0.78, 0.68, 0.28)
-
-const DANGER := Color(0.95, 0.48, 0.5, 1.0)
-const DANGER_SOFT := Color(0.95, 0.42, 0.45, 0.16)
-const SUCCESS := Color(0.45, 0.86, 0.62, 1.0)
-const SUCCESS_SOFT := Color(0.35, 0.78, 0.55, 0.16)
+const DANGER := Color(0.95, 0.61, 0.57, 1)
+const DANGER_SOFT := Color(0.95, 0.61, 0.57, 0.10)
+const SUCCESS := Color(0.62, 0.79, 0.66, 1)
+const SUCCESS_SOFT := Color(0.62, 0.79, 0.66, 0.10)
 
 const RADIUS_SM := 10
 const RADIUS_MD := 14
 const RADIUS_LG := 18
+
+const TABLE_ROW_RADIUS := 8
+const TABLE_ROW_GAP := 4
 
 ## Project UI face (Latin + Cyrillic). Prefer project Theme; use for explicit overrides.
 const FONT_PATH := "res://assets/fonts/Inter-Regular.otf"
@@ -111,9 +111,33 @@ static func panel(bg: Color, border: Color, radius: int, pad: int) -> StyleBoxFl
 	return polish_style(box)
 
 
+static func focus_outline(radius: int = RADIUS_SM) -> StyleBoxFlat:
+	return panel(Color.TRANSPARENT, ACCENT, radius, 0)
+
+
+static func tab_surface(selected: bool, hovered: bool = false) -> StyleBoxFlat:
+	var bg := Color.TRANSPARENT
+	if selected:
+		bg = SURFACE_RAISED.lerp(ACCENT, 0.16 if hovered else 0.11)
+	elif hovered:
+		bg = SURFACE_RAISED
+	return fill(bg, RADIUS_SM, 12, 4)
+
+
+static func table_header(pad_h: int = 8, pad_v: int = 6) -> StyleBoxFlat:
+	return fill(SURFACE_RAISED, TABLE_ROW_RADIUS, pad_h, pad_v)
+
+
+static func table_row(alternate: bool = false, hovered: bool = false, pad_v: int = 4, pad_h: int = 8) -> StyleBoxFlat:
+	var bg := SURFACE.lerp(SURFACE_RAISED, 0.35) if alternate else SURFACE
+	if hovered:
+		bg = SURFACE_RAISED.lerp(ACCENT, 0.08)
+	return fill(bg, TABLE_ROW_RADIUS, pad_h, pad_v)
+
+
 static func elevated(bg: Color, border: Color, radius: int, pad: int, shadow: float = 10.0) -> StyleBoxFlat:
 	var box := panel(bg, border, radius, pad)
-	box.shadow_color = Color(0.02, 0.04, 0.08, 0.45)
+	box.shadow_color = Color(0, 0, 0, 0.36)
 	box.shadow_size = int(shadow)
 	box.shadow_offset = Vector2(0, 4)
 	return box

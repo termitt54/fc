@@ -11,12 +11,14 @@ const KEY := "season_player_stats"
 const LIMIT := 12
 
 const BOARDS := [
-	{"title": "Бомбардиры", "field": "goals", "column": "Г"},
-	{"title": "Ассистенты", "field": "assists", "column": "Пас"},
-	{"title": "Средняя оценка", "field": "rating", "column": "Оц."},
-	{"title": "Сухие матчи", "field": "clean_sheets", "column": "СМ"},
-	{"title": "Жёлтые карточки", "field": "yellow", "column": "ЖК"},
-	{"title": "Красные карточки", "field": "red", "column": "КК"},
+	{"title": "Снайперы", "field": "goals", "column": "Г", "accent": Color("#9bd6c3")},
+	{"title": "Ассистенты", "field": "assists", "column": "Пас", "accent": Color("#a5c9f1")},
+	{"title": "Бомбардир", "field": "goal_contributions", "column": "Г+П", "accent": Color("#f1cf9b")},
+	{"title": "Средняя оценка", "field": "rating", "column": "Оц.", "accent": Color("#c7b9ef")},
+	{"title": "Игры", "field": "matches", "column": "И", "accent": Color("#a5c9d4")},
+	{"title": "Сухие матчи", "field": "clean_sheets", "column": "СМ", "accent": Color("#b7d5a5")},
+	{"title": "Жёлтые карточки", "field": "yellow", "column": "ЖК", "accent": Color("#e7cb7f")},
+	{"title": "Красные карточки", "field": "red", "column": "КК", "accent": Color("#eda9a0")},
 ]
 
 
@@ -109,7 +111,9 @@ static func leaders_in(bag: Dictionary, field: String, limit: int = LIMIT) -> Ar
 			var assist_gap := int(b.get("assists", 0)) - int(a.get("assists", 0))
 			if assist_gap != 0:
 				return assist_gap < 0
-		return str(a.get("name", "")) < str(b.get("name", ""))
+		var left_name := str(a.get("name", ""))
+		var right_name := str(b.get("name", ""))
+		return left_name < right_name if left_name != right_name else int(a.get("player_id", 0)) < int(b.get("player_id", 0))
 	)
 	if rows.size() > limit:
 		rows = rows.slice(0, limit)
@@ -195,6 +199,8 @@ static func _primary_club(row: Dictionary) -> int:
 
 
 static func _metric(row: Dictionary, field: String) -> float:
+	if field == "goal_contributions":
+		return float(int(row.get("goals", 0)) + int(row.get("assists", 0)))
 	if field == "rating":
 		var matches := int(row.get("matches", 0))
 		if matches < 1:

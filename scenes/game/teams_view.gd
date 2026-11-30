@@ -310,7 +310,7 @@ func _build_chrome() -> void:
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_theme_stylebox_override(
 		"panel",
-		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_MD, 0)
+		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_MD, 4)
 	)
 	add_child(panel)
 
@@ -327,12 +327,12 @@ func _build_chrome() -> void:
 
 	_table = VBoxContainer.new()
 	_table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_table.add_theme_constant_override("separation", 0)
+	_table.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	_scroll.add_child(_table)
 
 	var header_wrap := PanelContainer.new()
 	header_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header_wrap.add_theme_stylebox_override("panel", WeTokens.fill(Color(0, 0, 0, 0.22), 0, 8, 6))
+	header_wrap.add_theme_stylebox_override("panel", WeTokens.table_header())
 	_table.add_child(header_wrap)
 	_header_host = HBoxContainer.new()
 	_header_host.add_theme_constant_override("separation", COL_GAP)
@@ -341,7 +341,7 @@ func _build_chrome() -> void:
 
 	_list_host = VBoxContainer.new()
 	_list_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list_host.add_theme_constant_override("separation", 0)
+	_list_host.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	_table.add_child(_list_host)
 	_build_pager(box)
 
@@ -646,7 +646,7 @@ func _make_row(row: Dictionary, zebra: bool) -> PanelContainer:
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_theme_stylebox_override(
 		"panel",
-		WeTokens.fill(Color(1, 1, 1, 0.03) if zebra else Color(0, 0, 0, 0), 0, 8, 6)
+		WeTokens.table_row(zebra, false)
 	)
 	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var cols := HBoxContainer.new()
@@ -673,7 +673,7 @@ func _make_row(row: Dictionary, zebra: bool) -> PanelContainer:
 	var total_hint := "%s · %s" % [grouped_int(int(row.get("strength_total", 0))), clubs_players_hint(count)]
 	cols.add_child(_value_cell(grouped_int(int(row.get("strength_total", 0))), 124.0, WeTokens.TEXT, total_hint))
 	var avg := float(row.get("strength_avg", 0.0))
-	cols.add_child(_value_cell("%.1f" % avg, 132.0, Color(0.78, 0.84, 0.9, 1.0), total_hint))
+	cols.add_child(_value_cell("%.1f" % avg, 132.0, WeTokens.TEXT_MUTED, total_hint))
 	var budget := int(row.get("budget", 0))
 	var budget_color := WeTokens.DANGER if budget < 0 else WeTokens.SUCCESS
 	cols.add_child(_value_cell(money_short(budget), 124.0, budget_color, money_full(budget)))
@@ -816,8 +816,7 @@ func _on_flag_gui_input(event: InputEvent, country_id: int) -> void:
 
 
 func _on_row_hover(panel: PanelContainer, hovered: bool, zebra: bool) -> void:
-	var bg := Color(1, 1, 1, 0.08) if hovered else (Color(1, 1, 1, 0.03) if zebra else Color(0, 0, 0, 0))
-	panel.add_theme_stylebox_override("panel", WeTokens.fill(bg, 0, 8, 6))
+	panel.add_theme_stylebox_override("panel", WeTokens.table_row(zebra, hovered))
 
 
 func _update_pager() -> void:

@@ -16,54 +16,68 @@ script = ExtResource("1_script")
 [node name="WeScreenBg" parent="." instance=ExtResource("2_bg")]
 layout_mode = 1
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Layout" type="HBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_left = 48.0
+offset_top = 48.0
+offset_right = -48.0
+offset_bottom = -48.0
+theme_override_constants/separation = 48
 
-[node name="Menu" type="VBoxContainer" parent="Center"]
+[node name="MenuColumn" type="VBoxContainer" parent="Layout"]
 layout_mode = 2
-theme_override_constants/separation = 10
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.72
+alignment = 1
 
-[node name="NewGame" type="Button" parent="Center/Menu"]
+[node name="Menu" type="VBoxContainer" parent="Layout/MenuColumn"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NewGame" type="Button" parent="Layout/MenuColumn/Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 48)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 script = ExtResource("3_button")
-kind = 1
+kind = 0
 text = "Новая игра"
 
-[node name="LoadGame" type="Button" parent="Center/Menu"]
+[node name="LoadGame" type="Button" parent="Layout/MenuColumn/Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 48)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 script = ExtResource("3_button")
 kind = 1
 text = "Загрузить игру"
 
-[node name="WorldEditor" type="Button" parent="Center/Menu"]
+[node name="WorldEditor" type="Button" parent="Layout/MenuColumn/Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 48)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 script = ExtResource("3_button")
-kind = 0
+kind = 1
 text = "Редактор мира"
 
-[node name="Settings" type="Button" parent="Center/Menu"]
+[node name="Settings" type="Button" parent="Layout/MenuColumn/Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 48)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 script = ExtResource("3_button")
 kind = 1
 text = "Настройки"
 
-[node name="Exit" type="Button" parent="Center/Menu"]
+[node name="Exit" type="Button" parent="Layout/MenuColumn/Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 48)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 script = ExtResource("3_button")
 kind = 1
 text = "Выход"
+
+[node name="OpenSpace" type="Control" parent="Layout"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2

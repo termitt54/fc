@@ -7,7 +7,6 @@ var _make_card: Callable
 var _apply_card: Callable
 var _render_table: Callable
 var _make_logo: Callable
-var _series: Dictionary = {}
 var _page := 0
 var _calendar: VBoxContainer
 var _calendar_rows: Array = []
@@ -46,20 +45,6 @@ func show_season(unit: Dictionary, season: int, make_card: Callable, apply_card:
 	_tabs.tab_changed.connect(_show_tab)
 	open()
 	_show_tab(0)
-
-func show_series(unit: Dictionary, series: Dictionary, make_logo: Callable = Callable()) -> void:
-	_unit = unit
-	_series = series
-	_make_logo = make_logo
-	_calendar_rows = TournamentHistory.series_matches(unit, series)
-	set_card_size(minf(1080, get_viewport_rect().size.x * 0.94), minf(300 + _calendar_rows.size() * 76, get_viewport_rect().size.y * 0.88))
-	set_title("Плей-офф · Результаты матчей")
-	_series_summary(series)
-	_calendar = VBoxContainer.new()
-	_calendar.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	get_body().add_child(_calendar)
-	_render_matches()
-	open()
 
 func _show_tab(index: int) -> void:
 	var page: VBoxContainer = _tabs.get_child(index)
@@ -108,7 +93,11 @@ func _show_tab(index: int) -> void:
 				return
 			var bracket := PlayoffBracketView.new()
 			bracket.setup(_unit, playoff, _make_card, _apply_card)
-			page.add_child(bracket)
+			var bracket_scroll := ScrollContainer.new()
+			bracket_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			bracket_scroll.follow_focus = true
+			page.add_child(bracket_scroll)
+			bracket_scroll.add_child(bracket)
 		3:
 			_calendar = page
 			_calendar_rows = _unit.get("matches", []).duplicate(false)
@@ -186,35 +175,6 @@ func _team(host: Node, id: int, mirrored: bool = false, edge: int = 24) -> void:
 		row.add_child(_logo(id, edge))
 		row.add_child(name)
 
-func _series_summary(series: Dictionary) -> void:
-	var box := _history_card(get_body())
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
-	box.add_child(row)
-	_team(row, int(series.get("home_id", 0)), true, 40)
-	var middle := VBoxContainer.new()
-	middle.custom_minimum_size.x = 180
-	row.add_child(middle)
-	var format := str(_unit.get("playoff", {}).get("format", ""))
-	var goals := format != PlayoffRules.FORMAT_BEST_OF
-	var home := int(series.get("home_goals" if goals else "home_wins", 0))
-	var away := int(series.get("away_goals" if goals else "away_wins", 0))
-	var score := _label("%d : %d" % [home, away] if int(series.get("games_played", 0)) > 0 else "— : —", 30, WeTokens.ACCENT)
-	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	middle.add_child(score)
-	var caption := "Победы в серии" if not goals else ("Сумма голов" if format == PlayoffRules.FORMAT_TWO_LEGGED else "Счёт матча")
-	var subtitle := _label(caption, 11, WeTokens.TEXT_MUTED)
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	middle.add_child(subtitle)
-	_team(row, int(series.get("away_id", 0)), false, 40)
-	var description := PlayoffRules.format_label(format)
-	if format == PlayoffRules.FORMAT_BEST_OF:
-		description = "До %d побед" % int(_unit.get("playoff", {}).get("series_wins", 3))
-	description += " · Завершено" if bool(series.get("complete", false)) else " · Не завершено"
-	var status := _label(description, 12, WeTokens.TEXT_MUTED)
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(status)
-
 func _tables(host: Control) -> void:
 	if _unit.get("standings", []).is_empty():
 		_message(host, "В этом турнире нет группового или регулярного этапа.")
@@ -269,9 +229,14 @@ func _show_places(host: Node) -> void:
 			if rows.is_empty():
 				continue
 			var box := _history_card(host, "Плей-офф" if section == "playoff" else "Регулярный сезон")
-			for row in rows:
+			box.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
+			for i in rows.size():
+				var row: Dictionary = rows[i]
+				var panel := PanelContainer.new()
+				panel.add_theme_stylebox_override("panel", WeTokens.table_row(i % 2 == 1))
+				box.add_child(panel)
 				var line := HBoxContainer.new()
-				box.add_child(line)
+				panel.add_child(line)
 				line.add_child(_label(str(row.get("place", 0)), 14, WeTokens.ACCENT))
 				line.add_child(_label(str(row.get("club_name", "—")), 14))
 

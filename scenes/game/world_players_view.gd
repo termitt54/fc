@@ -115,16 +115,16 @@ func _build_chrome() -> void:
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_theme_stylebox_override(
 		"panel",
-		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_MD, 0)
+		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_MD, 4)
 	)
 	add_child(panel)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
+	box.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	panel.add_child(box)
 
 	var header_wrap := PanelContainer.new()
-	header_wrap.add_theme_stylebox_override("panel", WeTokens.fill(Color(0, 0, 0, 0.22), 0, 8, 6))
+	header_wrap.add_theme_stylebox_override("panel", WeTokens.table_header())
 	box.add_child(header_wrap)
 	_header_host = HBoxContainer.new()
 	_header_host.add_theme_constant_override("separation", 10)
@@ -138,7 +138,7 @@ func _build_chrome() -> void:
 
 	_list_host = VBoxContainer.new()
 	_list_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list_host.add_theme_constant_override("separation", 0)
+	_list_host.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	_scroll.add_child(_list_host)
 	_build_pager(box)
 
@@ -152,7 +152,7 @@ func _rebuild_header() -> void:
 			button.focus_mode = Control.FOCUS_NONE
 			button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			button.add_theme_font_size_override("font_size", 12)
-			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			button.alignment = HORIZONTAL_ALIGNMENT_RIGHT if column["numeric"] else HORIZONTAL_ALIGNMENT_LEFT
 			_apply_col_size(button, float(column["width"]))
 			button.pressed.connect(_on_sort_pressed.bind(key, bool(column["numeric"])))
 			_header_host.add_child(button)
@@ -307,7 +307,7 @@ func _make_row(row: Dictionary, zebra: bool) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
 		"panel",
-		WeTokens.fill(Color(1, 1, 1, 0.03) if zebra else Color(0, 0, 0, 0), 0, 8, 5)
+		WeTokens.table_row(zebra, false)
 	)
 	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var cols := HBoxContainer.new()
@@ -319,9 +319,9 @@ func _make_row(row: Dictionary, zebra: bool) -> PanelContainer:
 	cols.add_child(_club_cell(row))
 	cols.add_child(_name_cell(row))
 	cols.add_child(_text_cell(_position_text(row), COL_POS, WeTokens.TEXT_MUTED))
-	cols.add_child(_text_cell(str(int(row.get("age", 0))), COL_AGE, WeTokens.TEXT))
-	cols.add_child(_text_cell(str(int(row.get("ca", 0))), COL_CA, WeTokens.ACCENT))
-	cols.add_child(_text_cell(str(int(row.get("pa", 0))), COL_PA, Color(0.78, 0.84, 0.9, 1.0)))
+	cols.add_child(_text_cell(str(int(row.get("age", 0))), COL_AGE, WeTokens.TEXT, true))
+	cols.add_child(_text_cell(str(int(row.get("ca", 0))), COL_CA, WeTokens.ACCENT, true))
+	cols.add_child(_text_cell(str(int(row.get("pa", 0))), COL_PA, WeTokens.TEXT_MUTED, true))
 
 	var player_id := int(row.get("id", 0))
 	panel.gui_input.connect(_on_row_gui_input.bind(player_id))
@@ -397,10 +397,11 @@ func _name_badge(text: String) -> Label:
 	return badge
 
 
-func _text_cell(text: String, width: float, color: Color) -> Label:
+func _text_cell(text: String, width: float, color: Color, numeric: bool = false) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.custom_minimum_size = Vector2(width, 0)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if numeric else HORIZONTAL_ALIGNMENT_LEFT
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_font_size_override("font_size", 13)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -433,8 +434,7 @@ func _on_icon_gui_input(event: InputEvent, callback: Callable) -> void:
 
 
 func _on_row_hover(panel: PanelContainer, hovered: bool, zebra: bool) -> void:
-	var bg := Color(1, 1, 1, 0.08) if hovered else (Color(1, 1, 1, 0.03) if zebra else Color(0, 0, 0, 0))
-	panel.add_theme_stylebox_override("panel", WeTokens.fill(bg, 0, 8, 5))
+	panel.add_theme_stylebox_override("panel", WeTokens.table_row(zebra, hovered))
 
 
 func _apply_col_size(control: Control, width: float) -> void:

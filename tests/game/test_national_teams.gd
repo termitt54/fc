@@ -291,8 +291,17 @@ func test_cards(country: int, nid: int) -> void:
 	check(screen._national_team_card.is_open(), "Coach close returns to national team")
 	var roster := NationalTeams.roster(GameSession, nid)
 	if not roster.is_empty():
-		screen._on_national_player_requested(int(roster[0]["id"]))
-		check(screen._player_card.is_open(), "Called-up player profile opens")
+		var card: NationalTeamCard = screen._national_team_card
+		var scroll := card._squad_list_host.get_child(-1) as ScrollContainer
+		var row := scroll.get_child(0).get_child(0) as PanelContainer
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		row.gui_input.emit(click)
+		check(not screen._player_card.is_open(), "Single click selects the squad row")
+		click.double_click = true
+		row.gui_input.emit(click)
+		check(screen._player_card.is_open(), "Double-click opens the called-up player profile")
 		screen._player_card.close()
 		check(screen._national_team_card.is_open(), "Player close returns to national team")
 	screen.queue_free()

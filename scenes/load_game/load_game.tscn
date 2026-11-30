@@ -36,7 +36,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="Header" type="HBoxContainer" parent="Column/Layout"]
 layout_mode = 2
@@ -46,7 +46,7 @@ theme_override_constants/separation = 12
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.95, 0.97, 0.98, 1)
+theme_override_colors/font_color = Color(0.91, 0.91, 0.91, 1)
 theme_override_font_sizes/font_size = 26
 text = "Загрузить игру"
 
@@ -60,7 +60,7 @@ text = "В меню"
 [node name="Subtitle" type="Label" parent="Column/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.8, 0.84, 1)
+theme_override_colors/font_color = Color(0.73, 0.73, 0.73, 1)
 theme_override_font_sizes/font_size = 14
 text = "Выберите сохранение, чтобы продолжить сезон."
 
@@ -68,7 +68,7 @@ text = "Выберите сохранение, чтобы продолжить �
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_colors/font_color = Color(0.32, 0.86, 0.74, 1)
+theme_override_colors/font_color = Color(0.66, 0.76, 0.88, 1)
 theme_override_font_sizes/font_size = 14
 text = "Загрузка сохранения..."
 
@@ -76,7 +76,7 @@ text = "Загрузка сохранения..."
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_colors/font_color = Color(0.52, 0.6, 0.66, 1)
+theme_override_colors/font_color = Color(0.61, 0.61, 0.61, 1)
 theme_override_font_sizes/font_size = 14
 text = "Пока нет сохранений. Начните игру и сохраните её из меню хаба."
 autowrap_mode = 3
@@ -91,4 +91,4 @@ horizontal_scroll_mode = 0
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8

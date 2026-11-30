@@ -38,7 +38,7 @@ layout_mode = 2
 [node name="PosLabel" type="Label" parent="HeaderCard/HeaderPad/HeaderRow/PosBadge/PosPad"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.32, 0.86, 0.74, 1)
+theme_override_colors/font_color = Color(0.66, 0.76, 0.88, 1)
 theme_override_font_sizes/font_size = 17
 text = "ГТ"
 horizontal_alignment = 1
@@ -53,7 +53,7 @@ theme_override_constants/separation = 4
 [node name="NameLabel" type="Label" parent="HeaderCard/HeaderPad/HeaderRow/Identity"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.97, 0.98, 1)
+theme_override_colors/font_color = Color(0.91, 0.91, 0.91, 1)
 theme_override_font_sizes/font_size = 20
 text = "Тренер"
 clip_text = true
@@ -90,7 +90,7 @@ alignment = 1
 
 [node name="StarsCaption" type="Label" parent="HeaderCard/HeaderPad/HeaderRow/StarsChip/StarsPad/StarsBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.52, 0.6, 0.66, 1)
+theme_override_colors/font_color = Color(0.61, 0.61, 0.61, 1)
 theme_override_font_sizes/font_size = 10
 text = "Репутация"
 
@@ -119,14 +119,14 @@ alignment = 1
 
 [node name="AbilityCaption" type="Label" parent="HeaderCard/HeaderPad/HeaderRow/AbilityChip/AbilityPad/AbilityBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.52, 0.6, 0.66, 1)
+theme_override_colors/font_color = Color(0.61, 0.61, 0.61, 1)
 theme_override_font_sizes/font_size = 10
 text = "Рейтинг"
 
 [node name="AbilityLabel" type="Label" parent="HeaderCard/HeaderPad/HeaderRow/AbilityChip/AbilityPad/AbilityBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.32, 0.86, 0.74, 1)
+theme_override_colors/font_color = Color(0.66, 0.76, 0.88, 1)
 theme_override_font_sizes/font_size = 12
 text = "CA — · PA —"
 

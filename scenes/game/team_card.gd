@@ -24,22 +24,19 @@ const SQUAD_FIRST := 0
 const SQUAD_RESERVE := 1
 const SQUAD_YOUTH := 2
 
-@onready var _header_card: PanelContainer = %HeaderCard
 @onready var _logo_slot: Control = %LogoSlot
 @onready var _name_label: Label = %NameLabel
 @onready var _country_row: Control = %CountryRow
 @onready var _flag_slot: Control = %FlagSlot
 @onready var _meta_label: Label = %MetaLabel
 @onready var _stars_host: Control = %StarsHost
-@onready var _stars_chip: PanelContainer = %StarsChip
-@onready var _league_chip: PanelContainer = %LeagueChip
+@onready var _league_chip: MarginContainer = %LeagueChip
 @onready var _league_label: Label = %LeagueLabel
 @onready var _close_button: WeButton = %CloseButton
-@onready var _squad_panel: PanelContainer = %SquadPanel
 @onready var _squad_host: VBoxContainer = %SquadHost
 @onready var _side_host: VBoxContainer = %SideHost
 
-const LEAGUE_MAX_WIDTH := 220.0
+const LEAGUE_MAX_WIDTH := 320.0
 
 var _club_id: int = 0
 var _unit: Dictionary = {}
@@ -53,7 +50,6 @@ var _flag_tex_cache: Dictionary = {}
 
 
 func _ready() -> void:
-	_style_close_button()
 	_close_button.pressed.connect(close)
 	_league_chip.gui_input.connect(_on_league_chip_gui_input)
 	_league_chip.mouse_entered.connect(_on_league_hover.bind(true))
@@ -61,50 +57,11 @@ func _ready() -> void:
 	_country_row.gui_input.connect(_on_country_row_gui_input)
 	_country_row.mouse_entered.connect(_on_country_hover.bind(true))
 	_country_row.mouse_exited.connect(_on_country_hover.bind(false))
-	var title_font := WeTokens.font_semibold()
-	if title_font != null:
-		_name_label.add_theme_font_override("font", title_font)
 	_stars = ReputationStars.new()
 	_stars.star_size = 17.0
 	_stars.star_gap = 2.0
 	_stars_host.add_child(_stars)
-	_header_card.add_theme_stylebox_override(
-		"panel",
-		WeTokens.panel(WeTokens.SURFACE_RAISED, WeTokens.BORDER, WeTokens.RADIUS_MD, 0)
-	)
-	var chip := WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_SM, 0)
-	_stars_chip.add_theme_stylebox_override("panel", chip)
-	_league_chip.add_theme_stylebox_override("panel", chip)
-	_squad_panel.add_theme_stylebox_override(
-		"panel",
-		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_MD, 0)
-	)
 	visible = false
-
-
-func _style_close_button() -> void:
-	_close_button.kind = WeButton.Kind.GHOST
-	_close_button.text = "✕"
-	_close_button.custom_minimum_size = Vector2(30, 30)
-	_close_button.focus_mode = Control.FOCUS_NONE
-	_close_button.add_theme_font_size_override("font_size", 14)
-	_close_button.add_theme_color_override("font_color", WeTokens.TEXT_DIM)
-	_close_button.add_theme_color_override("font_hover_color", WeTokens.TEXT)
-	_close_button.add_theme_color_override("font_pressed_color", WeTokens.TEXT_MUTED)
-	var normal := WeTokens.panel(Color(1, 1, 1, 0.04), WeTokens.BORDER, WeTokens.RADIUS_SM, 0)
-	normal.content_margin_left = 0
-	normal.content_margin_right = 0
-	normal.content_margin_top = 0
-	normal.content_margin_bottom = 0
-	var hover := WeTokens.panel(Color(1, 1, 1, 0.08), WeTokens.BORDER_STRONG, WeTokens.RADIUS_SM, 0)
-	hover.content_margin_left = 0
-	hover.content_margin_right = 0
-	hover.content_margin_top = 0
-	hover.content_margin_bottom = 0
-	_close_button.add_theme_stylebox_override("normal", normal)
-	_close_button.add_theme_stylebox_override("hover", hover)
-	_close_button.add_theme_stylebox_override("pressed", hover)
-	_close_button.add_theme_stylebox_override("focus", hover)
 
 
 func open_for(unit: Dictionary, club_id: int) -> void:
@@ -313,8 +270,9 @@ func _build_squad() -> void:
 	_clear_host(_squad_host)
 
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
+	head.add_theme_constant_override("separation", 12)
 	_squad_host.add_child(head)
+	head.add_child(_section_title("Состав"))
 
 	_squad_tabs = WeTabBar.new()
 	_squad_tabs.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -336,7 +294,7 @@ func _build_squad() -> void:
 	_squad_list_host = VBoxContainer.new()
 	_squad_list_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_squad_list_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_squad_list_host.add_theme_constant_override("separation", 2)
+	_squad_list_host.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	_squad_host.add_child(_squad_list_host)
 	_build_squad_list()
 
@@ -374,7 +332,7 @@ func _build_squad_list() -> void:
 
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 2)
+	list.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	scroll.add_child(list)
 
 	list.add_child(_player_row({
@@ -459,7 +417,7 @@ func _build_side() -> void:
 
 func _build_stats_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 12)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var finance := _build_finance_card()
 	var facilities := _build_facilities_card()
@@ -467,10 +425,6 @@ func _build_stats_row() -> HBoxContainer:
 	for card in [finance, facilities, coach]:
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override(
-			"panel",
-			WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_MD, 8)
-		)
 		row.add_child(card)
 	return row
 
@@ -729,11 +683,12 @@ func _on_coach_card_gui_input(event: InputEvent, coach_id: int) -> void:
 
 
 func _on_coach_card_hover(card: PanelContainer, hovered: bool) -> void:
-	var bg := WeTokens.SURFACE_RAISED if hovered else WeTokens.INSET
-	card.add_theme_stylebox_override(
-		"panel",
-		WeTokens.panel(bg, WeTokens.BORDER, WeTokens.RADIUS_MD, 8)
-	)
+	if hovered:
+		var style := card.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+		style.bg_color = WeTokens.SURFACE_RAISED
+		card.add_theme_stylebox_override("panel", style)
+	else:
+		card.remove_theme_stylebox_override("panel")
 
 
 func _build_history_card() -> PanelContainer:
@@ -758,7 +713,7 @@ func _build_history_card() -> PanelContainer:
 
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 3)
+	list.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	scroll.add_child(list)
 
 	for i in entries.size():
@@ -793,8 +748,19 @@ func _build_transfers_card() -> PanelContainer:
 		_transfer_preview_passthrough(box)
 		return card
 
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.size_flags_stretch_ratio = 1.4
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
+	scroll.add_child(list)
 	for i in mini(transfers.size(), 6):
-		box.add_child(_transfer_row(transfers[i], i % 2 == 1))
+		list.add_child(_transfer_row(transfers[i], i % 2 == 1))
 	if transfers.size() > 6:
 		box.add_child(_hint("и ещё %d…" % (transfers.size() - 6)))
 	_transfer_preview_passthrough(box)
@@ -802,9 +768,9 @@ func _build_transfers_card() -> PanelContainer:
 
 
 func _transfer_preview_passthrough(node: Control) -> void:
-	if node is BaseButton:
+	if node is BaseButton or node is ScrollBar:
 		return
-	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.mouse_filter = Control.MOUSE_FILTER_PASS if node is ScrollContainer else Control.MOUSE_FILTER_IGNORE
 	for child in node.get_children():
 		if child is Control:
 			_transfer_preview_passthrough(child)
@@ -829,8 +795,7 @@ func _collect_transfers() -> Array:
 
 func _transfer_row(entry: Dictionary, zebra: bool) -> PanelContainer:
 	var row := PanelContainer.new()
-	var bg := Color(1, 1, 1, 0.03) if zebra else Color(0, 0, 0, 0)
-	row.add_theme_stylebox_override("panel", WeTokens.fill(bg, 6, 8, 5))
+	row.add_theme_stylebox_override("panel", WeTokens.table_row(zebra, false, 4))
 
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 8)
@@ -941,8 +906,7 @@ func _collect_history() -> Array:
 
 func _history_row(entry: Dictionary, zebra: bool) -> PanelContainer:
 	var row := PanelContainer.new()
-	var bg := Color(1, 1, 1, 0.03) if zebra else Color(0, 0, 0, 0)
-	row.add_theme_stylebox_override("panel", WeTokens.fill(bg, 6, 8, 5))
+	row.add_theme_stylebox_override("panel", WeTokens.table_row(zebra, false, 4))
 
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 8)
@@ -1005,10 +969,10 @@ func _facility_row(label_text: String, level: int, tip: String = "") -> Control:
 	bar.max_value = FACILITY_MAX
 	bar.value = level
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 6)
+	bar.custom_minimum_size = Vector2(0, 4)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_theme_stylebox_override("background", WeTokens.fill(Color(0, 0, 0, 0.25), 3))
-	bar.add_theme_stylebox_override("fill", WeTokens.fill(WeTokens.ACCENT, 3))
+	bar.add_theme_stylebox_override("background", WeTokens.fill(WeTokens.SURFACE_RAISED, 2))
+	bar.add_theme_stylebox_override("fill", WeTokens.fill(WeTokens.ACCENT, 2))
 	wrap.add_child(bar)
 	return wrap
 
@@ -1016,10 +980,7 @@ func _facility_row(label_text: String, level: int, tip: String = "") -> Control:
 func _side_card() -> PanelContainer:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override(
-		"panel",
-		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_MD, 12)
-	)
+	card.theme_type_variation = &"ProfilePanel"
 	return card
 
 
@@ -1031,12 +992,10 @@ func _player_ability(player: Dictionary) -> int:
 
 func _player_row(data: Dictionary, is_header: bool, zebra: bool = false) -> PanelContainer:
 	var row := PanelContainer.new()
-	var bg := Color(0, 0, 0, 0)
-	if is_header:
-		bg = Color(0, 0, 0, 0.2)
-	elif zebra:
-		bg = Color(1, 1, 1, 0.03)
-	row.add_theme_stylebox_override("panel", WeTokens.fill(bg, 6, 8, 6))
+	row.add_theme_stylebox_override(
+		"panel",
+		WeTokens.table_header(8, 4) if is_header else WeTokens.table_row(zebra, false, 4)
+	)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 8)
 	cols.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1055,8 +1014,8 @@ func _player_row(data: Dictionary, is_header: bool, zebra: bool = false) -> Pane
 		is_header
 	))
 	cols.add_child(_col_label(str(data.get("name", "")), 0, color, true))
-	cols.add_child(_col_label(str(data.get("age", "")), 36, color))
-	var apps := _col_label(str(data.get("apps", "")), 56, color)
+	cols.add_child(_col_label(str(data.get("age", "")), 36, color, false, HORIZONTAL_ALIGNMENT_RIGHT))
+	var apps := _col_label(str(data.get("apps", "")), 56, color, false, HORIZONTAL_ALIGNMENT_RIGHT)
 	var apps_tip := str(data.get("apps_tip", ""))
 	if not apps_tip.is_empty():
 		apps.tooltip_text = apps_tip
@@ -1065,9 +1024,11 @@ func _player_row(data: Dictionary, is_header: bool, zebra: bool = false) -> Pane
 	cols.add_child(_col_label(
 		str(data.get("ca", "")),
 		36,
-		WeTokens.ACCENT if not is_header else color
+		WeTokens.ACCENT if not is_header else color,
+		false,
+		HORIZONTAL_ALIGNMENT_RIGHT
 	))
-	cols.add_child(_col_label(str(data.get("pa", "")), 36, color))
+	cols.add_child(_col_label(str(data.get("pa", "")), 36, color, false, HORIZONTAL_ALIGNMENT_RIGHT))
 	var money_color := WeTokens.TEXT_MUTED if not is_header else color
 	cols.add_child(_col_label(
 		str(data.get("value", "")),
@@ -1180,8 +1141,7 @@ func _on_player_row_gui_input(event: InputEvent, player_id: int) -> void:
 
 
 func _on_player_row_hover(row: PanelContainer, hovered: bool, zebra: bool) -> void:
-	var bg := Color(1, 1, 1, 0.08) if hovered else (Color(1, 1, 1, 0.03) if zebra else Color(0, 0, 0, 0))
-	row.add_theme_stylebox_override("panel", WeTokens.fill(bg, 6, 8, 6))
+	row.add_theme_stylebox_override("panel", WeTokens.table_row(zebra, hovered, 4))
 
 
 func _col_label(
@@ -1209,8 +1169,7 @@ func _col_label(
 func _section_title(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_color_override("font_color", WeTokens.TEXT_MUTED)
-	label.add_theme_font_size_override("font_size", 12)
+	label.theme_type_variation = &"ProfileHeading"
 	return label
 
 

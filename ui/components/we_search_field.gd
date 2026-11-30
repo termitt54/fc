@@ -81,7 +81,7 @@ func _refresh_chrome() -> void:
 		border = Color(1, 1, 1, 0.04)
 	elif focused:
 		border = WeTokens.BORDER_FOCUS
-		bg = Color(0.04, 0.05, 0.07, 1.0)
+		bg = WeTokens.BG_DEEP
 	elif hovered:
 		border = WeTokens.BORDER_STRONG
 	add_theme_stylebox_override("panel", WeTokens.panel(bg, border, WeTokens.RADIUS_SM, 8))

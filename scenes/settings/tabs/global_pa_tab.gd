@@ -56,7 +56,7 @@ var _summary_controls: Dictionary = {}
 func _ready() -> void:
 	_card.add_theme_stylebox_override(
 		"panel",
-		WeTokens.elevated(WeTokens.SURFACE, WeTokens.BORDER, WeTokens.RADIUS_MD, 20)
+		WeTokens.panel(WeTokens.SURFACE, WeTokens.BORDER, WeTokens.RADIUS_MD, 20)
 	)
 	_save_button.kind = WeButton.Kind.PRIMARY
 	_reset_button.kind = WeButton.Kind.GHOST
@@ -132,6 +132,8 @@ func _header_label(text: String, width: int) -> Label:
 
 
 func _style_table() -> void:
+	_rows.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
+	_frozen_rows.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	(%TableFrame as PanelContainer).add_theme_stylebox_override("panel", WeTokens.panel(WeTokens.INSET, WeTokens.BORDER_STRONG, 10, 1))
 	(%FrozenHeader as PanelContainer).add_theme_stylebox_override("panel", WeTokens.fill(WeTokens.SURFACE_RAISED, 0))
 	var frozen_title: Label = %FrozenHeader.get_child(0)
@@ -199,18 +201,15 @@ func _style_row(talent: int) -> void:
 		return
 	var selected := _talent != null and int(_talent.value) == talent
 	var compared := _compare != null and int(_compare.value) == talent
-	var bg := WeTokens.INSET.lightened(0.025) if talent % 2 else WeTokens.INSET
-	if talent == _hovered_talent:
-		bg = WeTokens.SURFACE_RAISED
-	if selected:
-		bg = Color(0.12, 0.24, 0.25, 1)
-	var row_style := WeTokens.fill(bg, 0)
-	row_style.border_width_bottom = 1
-	row_style.border_color = Color(1, 1, 1, 0.025)
-	(_rows.get_child(talent) as PanelContainer).add_theme_stylebox_override("panel", row_style)
+	var row_style := WeTokens.table_row(talent % 2 == 1, talent == _hovered_talent, 0, 0)
+	if selected or compared:
+		row_style.bg_color = row_style.bg_color.lerp(WeTokens.ACCENT, 0.16 if selected else 0.08)
 	var frozen_style := row_style.duplicate() as StyleBoxFlat
-	frozen_style.border_width_left = 3
-	frozen_style.border_color = WeTokens.ACCENT if selected else (WeTokens.BORDER_STRONG if compared else Color(0, 0, 0, 0))
+	row_style.corner_radius_top_left = 0
+	row_style.corner_radius_bottom_left = 0
+	frozen_style.corner_radius_top_right = 0
+	frozen_style.corner_radius_bottom_right = 0
+	(_rows.get_child(talent) as PanelContainer).add_theme_stylebox_override("panel", row_style)
 	var button: Button = _frozen_buttons[talent]
 	for state in ["normal", "hover", "pressed"]:
 		button.add_theme_stylebox_override(state, frozen_style)

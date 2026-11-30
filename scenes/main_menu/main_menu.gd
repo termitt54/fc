@@ -10,8 +10,8 @@ extends Control
 
 func _ready() -> void:
 	for button in [_new_game, _load_game, _world_editor, _settings, _exit]:
-		button.add_theme_font_size_override("font_size", 18)
-		button.custom_minimum_size = Vector2(300, 48)
+		button.add_theme_font_size_override("font_size", 16)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 	_new_game.pressed.connect(_on_new_game_pressed)
 	_load_game.pressed.connect(_on_load_game_pressed)

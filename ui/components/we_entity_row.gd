@@ -192,22 +192,22 @@ func _on_gui_input(event: InputEvent) -> void:
 
 
 func _refresh() -> void:
-	var pad_v := 8 if _dist_row.visible else 9
+	var pad_v := 8
 	var box: StyleBoxFlat
 	if _selected:
-		box = WeTokens.panel(WeTokens.ACCENT_SOFT_STRONG, Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.35), WeTokens.RADIUS_SM, 0)
-		box.content_margin_left = 10
-		box.content_margin_right = 10
+		box = WeTokens.panel(WeTokens.SURFACE_RAISED, WeTokens.BORDER, WeTokens.RADIUS_SM, 0)
+		box.content_margin_left = 12
+		box.content_margin_right = 12
 		box.content_margin_top = pad_v
 		box.content_margin_bottom = pad_v
 	elif _hovered:
 		box = WeTokens.panel(Color(1, 1, 1, 0.06), WeTokens.BORDER, WeTokens.RADIUS_SM, 0)
-		box.content_margin_left = 10
-		box.content_margin_right = 10
+		box.content_margin_left = 12
+		box.content_margin_right = 12
 		box.content_margin_top = pad_v
 		box.content_margin_bottom = pad_v
 	else:
-		box = WeTokens.fill(Color(1, 1, 1, 0.02), WeTokens.RADIUS_SM, 10, pad_v)
+		box = WeTokens.fill(Color(1, 1, 1, 0.02), WeTokens.RADIUS_SM, 12, pad_v)
 
 	add_theme_stylebox_override("panel", box)
 
@@ -215,6 +215,6 @@ func _refresh() -> void:
 	_title.add_theme_color_override("font_color", WeTokens.TEXT if _active else WeTokens.TEXT_DIM)
 	_subtitle.add_theme_color_override(
 		"font_color",
-		WeTokens.ACCENT if _selected else (WeTokens.TEXT_MUTED if _active else WeTokens.TEXT_DIM)
+		WeTokens.TEXT_MUTED if _active else WeTokens.TEXT_DIM
 	)
 	_meta.add_theme_color_override("font_color", WeTokens.TEXT_MUTED if _selected else WeTokens.TEXT_DIM)

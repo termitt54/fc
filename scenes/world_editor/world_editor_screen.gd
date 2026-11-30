@@ -45,17 +45,17 @@ func _refresh_header() -> void:
 
 	_db_status_label.add_theme_color_override(
 		"font_color",
-		WeTokens.SUCCESS if is_db_ready else WeTokens.DANGER
+		WeTokens.TEXT_MUTED if is_db_ready else WeTokens.DANGER
 	)
 	var box := WeTokens.polish_style(StyleBoxFlat.new())
-	box.set_corner_radius_all(999)
+	box.set_corner_radius_all(WeTokens.RADIUS_SM)
 	box.content_margin_left = 12
 	box.content_margin_right = 12
 	box.content_margin_top = 6
 	box.content_margin_bottom = 6
 	if is_db_ready:
-		box.bg_color = WeTokens.SUCCESS_SOFT
-		box.border_color = Color(WeTokens.SUCCESS.r, WeTokens.SUCCESS.g, WeTokens.SUCCESS.b, 0.4)
+		box.bg_color = WeTokens.SURFACE
+		box.border_color = WeTokens.BORDER
 	else:
 		box.bg_color = WeTokens.DANGER_SOFT
 		box.border_color = Color(WeTokens.DANGER.r, WeTokens.DANGER.g, WeTokens.DANGER.b, 0.4)

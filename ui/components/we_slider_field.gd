@@ -226,8 +226,6 @@ func _style_slider() -> void:
 	grabber.content_margin_right = 7
 	grabber.content_margin_top = 7
 	grabber.content_margin_bottom = 7
-	grabber.shadow_color = Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.35)
-	grabber.shadow_size = 4
 
 	var grabber_hl := grabber.duplicate()
 	grabber_hl.bg_color = WeTokens.ACCENT

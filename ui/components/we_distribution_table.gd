@@ -38,7 +38,7 @@ func _ready() -> void:
 		"panel",
 		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, 8, 2)
 	)
-	_rows_box.add_theme_constant_override("separation", 2)
+	_rows_box.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	_sum_value.add_theme_font_size_override("font_size", 16)
 
 
@@ -96,8 +96,11 @@ func _rebuild() -> void:
 	_refresh_visuals()
 
 
-func _make_header() -> HBoxContainer:
+func _make_header() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", WeTokens.table_header(8, 4))
 	var row := HBoxContainer.new()
+	panel.add_child(row)
 	row.add_theme_constant_override("separation", 8)
 	row.custom_minimum_size = Vector2(0, 22)
 
@@ -117,9 +120,9 @@ func _make_header() -> HBoxContainer:
 	row.add_child(pct_h)
 
 	var rem_spacer := Control.new()
-	rem_spacer.custom_minimum_size = Vector2(52, 0)
+	rem_spacer.custom_minimum_size = Vector2(28, 0)
 	row.add_child(rem_spacer)
-	return row
+	return panel
 
 
 func _make_bar_segment(color: Color) -> ColorRect:
@@ -133,22 +136,19 @@ func _make_bar_segment(color: Color) -> ColorRect:
 
 
 func _make_row(index: int, bucket: Dictionary, color: Color) -> Dictionary:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", WeTokens.table_row(index % 2 == 1))
+	_rows_box.add_child(panel)
 	var root := HBoxContainer.new()
 	root.add_theme_constant_override("separation", 8)
 	root.custom_minimum_size = Vector2(0, 30)
-	_rows_box.add_child(root)
-
-	var swatch := ColorRect.new()
-	swatch.custom_minimum_size = Vector2(3, 16)
-	swatch.color = color
-	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	root.add_child(swatch)
+	panel.add_child(root)
 
 	var label := Label.new()
 	label.text = "%s  %s" % [str(bucket.get("range_label", "")), str(bucket.get("hint", ""))]
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	label.add_theme_color_override("font_color", WeTokens.TEXT)
+	label.add_theme_color_override("font_color", color)
 	label.add_theme_font_size_override("font_size", 13)
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	root.add_child(label)
@@ -201,11 +201,15 @@ func _make_row(index: int, bucket: Dictionary, color: Color) -> Dictionary:
 	)
 	remainder_btn.add_theme_color_override("font_color", WeTokens.ACCENT)
 	remainder_btn.add_theme_font_size_override("font_size", 14)
-	root.add_child(remainder_btn)
+	var remainder_slot := CenterContainer.new()
+	remainder_slot.custom_minimum_size.x = 28
+	remainder_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	remainder_slot.add_child(remainder_btn)
+	root.add_child(remainder_slot)
 
 	var row := {
 		"index": index,
-		"root": root,
+		"root": panel,
 		"input": input,
 		"remainder_btn": remainder_btn,
 	}
@@ -287,7 +291,7 @@ func _refresh_visuals() -> void:
 		var rem_btn: Button = _rows[i]["remainder_btn"]
 		rem_btn.visible = remaining > EPS
 
-		var root: HBoxContainer = _rows[i]["root"]
+		var root: PanelContainer = _rows[i]["root"]
 		root.modulate = Color(1, 1, 1, 1.0 if weight > EPS else 0.55)
 
 	_sum_value.text = "%.2f%%" % total

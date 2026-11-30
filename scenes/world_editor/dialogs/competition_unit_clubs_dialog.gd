@@ -111,7 +111,7 @@ func _build_body() -> void:
 	toolbar.add_child(_clear_button)
 
 	var columns := PanelContainer.new()
-	columns.add_theme_stylebox_override("panel", WeTokens.fill(Color(0, 0, 0, 0.18), 8, ROW_GAP, 6))
+	columns.add_theme_stylebox_override("panel", WeTokens.table_header(ROW_GAP, 6))
 	get_body().add_child(columns)
 	var column_row := HBoxContainer.new()
 	column_row.add_theme_constant_override("separation", ROW_GAP)
@@ -122,7 +122,7 @@ func _build_body() -> void:
 	_results_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_results_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	column_row.add_child(_results_label)
-	var reputation_header := _label("РЕПУТАЦИЯ", 11, WeTokens.TEXT_DIM)
+	var reputation_header := _label("Репутация", 11, WeTokens.TEXT_DIM)
 	reputation_header.custom_minimum_size.x = RATING_W
 	reputation_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	reputation_header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -138,7 +138,7 @@ func _build_body() -> void:
 	_scroll.follow_focus = true
 	get_body().add_child(_scroll)
 	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 4)
+	_list.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
 	_scroll.get_v_scroll_bar().visibility_changed.connect(_sync_header_gutter)
@@ -235,7 +235,7 @@ func _render_list() -> void:
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty.custom_minimum_size.y = 80
 		_list.add_child(empty)
-	_results_label.text = "КЛУБЫ · %d" % visible_count if query.is_empty() else "КЛУБЫ · %d из %d" % [visible_count, available]
+	_results_label.text = "Клубы · %d" % visible_count if query.is_empty() else "Клубы · %d из %d" % [visible_count, available]
 	if _hidden_label != null:
 		_hidden_label.text = "" if hidden == 0 else "Скрыто %d — уже в других дивизионах" % hidden
 	_update_count()
@@ -297,7 +297,7 @@ func _make_row(club: Dictionary) -> Button:
 	row.add_theme_stylebox_override("hover", _row_style(false, true))
 	row.add_theme_stylebox_override("pressed", _row_style(true, false))
 	row.add_theme_stylebox_override("hover_pressed", _row_style(true, true))
-	row.add_theme_stylebox_override("focus", WeTokens.panel(Color.TRANSPARENT, WeTokens.ACCENT, 10, 0))
+	row.add_theme_stylebox_override("focus", WeTokens.focus_outline(WeTokens.TABLE_ROW_RADIUS))
 
 	var padding := MarginContainer.new()
 	padding.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -441,13 +441,9 @@ func _update_count() -> void:
 
 
 func _row_style(checked: bool, hovered: bool) -> StyleBoxFlat:
-	var bg := WeTokens.INSET.lightened(0.035) if checked else WeTokens.INSET
-	if hovered:
-		bg = bg.lightened(0.045)
-	var border := WeTokens.BORDER_FOCUS if checked else WeTokens.BORDER
-	var style := WeTokens.panel(bg, border, 10, 0)
+	var style := WeTokens.table_row(false, hovered, 0, 0)
 	if checked:
-		style.border_width_left = 3
+		style.bg_color = style.bg_color.lerp(WeTokens.ACCENT, 0.12)
 	return style
 
 

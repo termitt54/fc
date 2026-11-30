@@ -23,7 +23,7 @@ var _summary: Label
 func _ready() -> void:
 	_card.add_theme_stylebox_override(
 		"panel",
-		WeTokens.elevated(WeTokens.SURFACE, WeTokens.BORDER, WeTokens.RADIUS_MD, 20)
+		WeTokens.panel(WeTokens.SURFACE, WeTokens.BORDER, WeTokens.RADIUS_MD, 20)
 	)
 	_save_button.kind = WeButton.Kind.PRIMARY
 	_reset_button.kind = WeButton.Kind.GHOST

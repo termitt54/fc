@@ -27,7 +27,7 @@ signal search_changed(query: String)
 func _ready() -> void:
 	add_theme_stylebox_override(
 		"panel",
-		WeTokens.elevated(WeTokens.SURFACE, WeTokens.BORDER, WeTokens.RADIUS_LG, 16, 14.0)
+		WeTokens.panel(WeTokens.SURFACE, WeTokens.BORDER, WeTokens.RADIUS_LG, 16)
 	)
 	_title_label.text = title
 	_title_label.add_theme_color_override("font_color", WeTokens.TEXT)

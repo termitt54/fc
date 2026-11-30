@@ -27,15 +27,18 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 100
 
-	_dim.color = Color(0.04, 0.07, 0.1, 0.7)
+	_dim.color = Color(0.025, 0.025, 0.025, 0.73)
 	_apply_card_size()
+	get_viewport().size_changed.connect(_apply_card_size)
 	_card.add_theme_stylebox_override(
 		"panel",
 		WeTokens.elevated(WeTokens.SURFACE_RAISED, WeTokens.BORDER_STRONG, WeTokens.RADIUS_LG, 0, 22.0)
 	)
 
 	_title.add_theme_color_override("font_color", WeTokens.TEXT)
-	_title.add_theme_font_size_override("font_size", 20)
+	_title.add_theme_font_size_override("font_size", 22)
+	_title.add_theme_font_override("font", WeTokens.font_semibold())
+	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_error.add_theme_color_override("font_color", WeTokens.DANGER)
 	_error.visible = false
 
@@ -72,7 +75,8 @@ func set_body_separation(value: int) -> void:
 func _apply_card_size() -> void:
 	if _card == null:
 		return
-	_card.custom_minimum_size = Vector2(card_width, card_height)
+	var available := (get_viewport_rect().size - Vector2(32, 32)).max(Vector2.ZERO)
+	_card.custom_minimum_size = Vector2(card_width, card_height).min(available)
 	if _body == null:
 		return
 	if card_height > 0.0:

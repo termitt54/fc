@@ -19,8 +19,10 @@ func _run() -> void:
 	_test_mid_season_split_and_fee()
 	_test_free_transfer_label()
 	_test_timeline_and_totals()
+	_test_combined_totals()
 	_test_fee_from_transfer_log()
 	_test_minutes_across_clubs()
+	_test_career_sections()
 	_finish()
 
 
@@ -133,7 +135,18 @@ func _test_fee_from_transfer_log() -> void:
 		"other_club": "Динамо",
 	}]
 	var summer: Array = PlayerStatsScript.with_transfer_fees(PlayerStatsScript.timeline(single), summer_log, 6)
-	_assert(not (summer[0] as Dictionary).has("transfer_fee"), "a single-club season does not show a window fee")
+	_assert(int(summer[0].get("transfer_fee", -1)) == 750000, "a single-club season includes the opening-window fee")
+
+
+func _test_combined_totals() -> void:
+	var club := {"matches": 4, "starts": 3, "rating_sum": 24.0, "goals": 5}
+	var national := PlayerStatsScript.sum_rows([
+		{"matches": 1, "starts": 1, "rating_sum": 9.0, "goals": 2},
+		{"matches": 1, "rating_sum": 9.0},
+	])
+	var combined := PlayerStatsScript.sum_rows([club, national])
+	_assert(combined["matches"] == 6 and combined["goals"] == 7, "career totals include club and national matches")
+	_assert(is_equal_approx(PlayerStatsScript.average_rating(combined), 7.0), "combined rating is weighted by appearances")
 
 
 func _test_minutes_across_clubs() -> void:
@@ -143,6 +156,58 @@ func _test_minutes_across_clubs() -> void:
 	PlayerStatsScript.begin_club_stint(player, 4, 3, 1)
 	PlayerStatsScript.apply_entry(player, _entry(true, 45, 0, 0), 4, 3)
 	_assert(PlayerStatsScript.minutes_in_season(player, 4) == 135, "season minutes include both clubs")
+
+
+func _test_career_sections() -> void:
+	var saved_units := GameSession.units
+	var saved_log := GameSession.transfer_log
+	var country_id := NationalTeams.team_id(9)
+	GameSession.units = [
+		{"label": "Лига", "clubs_by_id": {10: {"name": "Клуб A"}}, "winners": [{"season": 5, "club_id": 10}]},
+		{"label": "Кубок сборных", "winners": [{"season": 5, "regular": [{"club_id": country_id, "place": 2}]}]},
+	]
+	GameSession.transfer_log = [{"player_id": 4, "season": 5, "club_id": 10, "direction": "in", "fee": 750000}]
+	var card: PlayerCard = load("res://scenes/game/player_card.tscn").instantiate()
+	add_child(card)
+	card._player_id = 4
+	card._player = {
+		"season_stats": {"season": 5, "club_id": 10, "matches": 4, "starts": 3},
+		"national_stats": [{"season": 5, "club_id": country_id, "matches": 2, "starts": 1}],
+	}
+	var stats := card._build_statistics_content()
+	card.add_child(stats)
+	var tabs := stats.get_child(2) as WeTabBar
+	var club := stats.get_child(3) as Control
+	var national := stats.get_child(4) as Control
+	_assert(tabs.get_current() == 0 and club.visible and not national.visible, "career opens on the club tab")
+	_assert(_has_text(stats.get_child(1), "4 (2)"), "the career summary includes both sections")
+	_assert(_has_text(club, "3 (1)") and _has_text(national, "1 (1)"), "each section displays its own totals")
+	_assert(_has_tooltip(club, "Лига · Победитель"), "the club row shows its legacy championship")
+	_assert(_has_tooltip(club, "Стоимость перехода · 750 000 €"), "the purchase icon has the exact price")
+	tabs.select(1)
+	_assert(national.visible and not club.visible, "the national tab switches the table")
+	_assert(_has_tooltip(national, "Кубок сборных · 2-е место"), "the national row shows its medal")
+	card.free()
+	GameSession.units = saved_units
+	GameSession.transfer_log = saved_log
+
+
+func _has_text(node: Node, value: String) -> bool:
+	if node is Label and node.text == value:
+		return true
+	for child in node.get_children():
+		if _has_text(child, value):
+			return true
+	return false
+
+
+func _has_tooltip(node: Node, value: String) -> bool:
+	if node is Control and node.tooltip_text == value:
+		return true
+	for child in node.get_children():
+		if _has_tooltip(child, value):
+			return true
+	return false
 
 
 func _player(id: int, club_id: int) -> Dictionary:

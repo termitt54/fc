@@ -134,6 +134,8 @@ func test_ui(unit: Dictionary) -> void:
 	var series: Dictionary = unit["playoff"]["series"][0]
 	var card: Control = screen._playoff_series_card(unit, unit["playoff"], series, false)
 	add_child(card)
+	var frame := card.get_theme_stylebox("panel") as StyleBoxFlat
+	check(frame.bg_color.a == 0.0 and frame.get_border_width_min() == 0, "Playoff card has a transparent frame")
 	check(card.get_meta("home_row").get_meta("score").text == "3" and card.get_meta("away_row").get_meta("score").text == "1", "Single-game card displays match score 3:1, not series wins 1:0")
 	var scheduled := series.duplicate(true)
 	scheduled["games_played"] = 0
@@ -153,11 +155,13 @@ func test_ui(unit: Dictionary) -> void:
 	click.pressed = true
 	card.gui_input.emit(click)
 	await get_tree().process_frame
-	var dialog: Control = screen.get_node_or_null("SeasonHistoryDialog")
+	var dialog: Control = screen.get_node_or_null("PlayoffSeriesDialog")
 	check(dialog != null and dialog.visible, "Clicking a tie opens match results")
 	if dialog != null:
 		var rows: Array = dialog.get("_calendar_rows")
 		check(rows.size() == 1 and TournamentHistory.score(rows[0]) == "3 : 1", "Match-results window shows actual match score")
+		var labels: Array[Node] = dialog.get("_matches").get_child(0).find_children("*", "Label", true, false)
+		check(labels.filter(func(label): return label.text == "3 : 1").size() == 1, "The match row prints its score once")
 		dialog.free()
 	var multi := unit.duplicate(true)
 	var return_leg: Dictionary = TournamentHistory.series_matches(unit, series)[0].duplicate(true)
@@ -169,7 +173,7 @@ func test_ui(unit: Dictionary) -> void:
 	return_leg["away_goals"] = 5
 	multi["matches"].append(return_leg)
 	screen._show_series_results(multi, series)
-	dialog = screen.get_node_or_null("SeasonHistoryDialog")
+	dialog = screen.get_node_or_null("PlayoffSeriesDialog")
 	check(dialog != null and dialog.get("_calendar_rows").size() == 2, "Series results include every match")
 	if dialog != null:
 		check(dialog.get("_calendar_rows")[1]["home_id"] == series["away_id"] and TournamentHistory.score(dialog.get("_calendar_rows")[1]) == "2 : 5", "Return match keeps its own home/away score orientation")

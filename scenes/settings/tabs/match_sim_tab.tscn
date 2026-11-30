@@ -39,13 +39,13 @@ theme_override_constants/separation = 16
 
 [node name="Title" type="Label" parent="Scroll/Center/Card/Pad/Body"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.96, 0.98, 0.98, 1)
+theme_override_colors/font_color = Color(0.91, 0.91, 0.91, 1)
 theme_override_font_sizes/font_size = 20
 text = "Симуляция матчей"
 
 [node name="Hint" type="Label" parent="Scroll/Center/Card/Pad/Body"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.8, 0.84, 1)
+theme_override_colors/font_color = Color(0.73, 0.73, 0.73, 1)
 theme_override_font_sizes/font_size = 13
 text = "Выберите раздел. У каждого параметра есть объяснение и рекомендуемое значение. Начните с основных настроек; редкие параметры спрятаны в «Дополнительные». После изменений нажмите «Сохранить»."
 autowrap_mode = 3
@@ -71,7 +71,7 @@ text = "Рекомендуемые для всех разделов"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.52, 0.6, 0.66, 1)
+theme_override_colors/font_color = Color(0.61, 0.61, 0.61, 1)
 theme_override_font_sizes/font_size = 12
 text = ""
 autowrap_mode = 3

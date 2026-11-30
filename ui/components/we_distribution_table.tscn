@@ -21,7 +21,7 @@ theme_override_constants/separation = 12
 
 [node name="SumLabel" type="Label" parent="SumRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.8, 0.84, 1)
+theme_override_colors/font_color = Color(0.73, 0.73, 0.73, 1)
 theme_override_font_sizes/font_size = 12
 text = "Сумма"
 
@@ -35,7 +35,7 @@ text = "0.00%"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.52, 0.6, 0.66, 1)
+theme_override_colors/font_color = Color(0.61, 0.61, 0.61, 1)
 theme_override_font_sizes/font_size = 12
 text = "Распределите 100%"
 horizontal_alignment = 2

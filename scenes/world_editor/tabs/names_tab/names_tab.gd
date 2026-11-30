@@ -29,7 +29,7 @@ func _ready() -> void:
 	_country_col.set_empty_hint("Нет стран")
 	_editor_panel.add_theme_stylebox_override(
 		"panel",
-		WeTokens.elevated(WeTokens.SURFACE, WeTokens.BORDER, WeTokens.RADIUS_LG, 0, 14.0)
+		WeTokens.panel(WeTokens.SURFACE, WeTokens.BORDER, WeTokens.RADIUS_LG, 0)
 	)
 	_title_label.add_theme_color_override("font_color", WeTokens.TEXT)
 	_hint_label.add_theme_color_override("font_color", WeTokens.TEXT_MUTED)

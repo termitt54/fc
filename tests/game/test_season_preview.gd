@@ -16,10 +16,12 @@ func _ready() -> void:
 func _run() -> void:
 	print("=== Season preview ===")
 	_test_stronger_squad_leads_the_league()
+	_test_eight_player_starting_core()
 	_test_reputation_breaks_an_even_squad()
 	_test_coach_breaks_an_even_squad()
 	_test_league_without_playoff_has_no_knockout()
 	_test_divisions_playoff_is_separate()
+	_test_runtime_playoff_settings()
 	_test_cup_names_a_stage_and_a_winner()
 	_test_super_cup_is_one_match()
 	_test_groups_then_a_knockout()
@@ -38,6 +40,17 @@ func _test_stronger_squad_leads_the_league() -> void:
 		float(rows[0].get("title_chance", 0.0)) > float(rows[1].get("title_chance", 0.0)),
 		"the leader's title chance is the highest"
 	)
+	var title_total := 0.0
+	for row in rows:
+		title_total += float(row["title_chance"])
+	_assert(is_equal_approx(title_total, 100.0), "unrounded first-place chances sum to 100%")
+
+
+func _test_eight_player_starting_core() -> void:
+	var squad: Array = []
+	for i in 14:
+		squad.append({"current_ability": 80 if i < 8 else 40})
+	_assert(is_equal_approx(Preview._squad_quality(squad), 0.728), "8 starters and 6 reserves contribute at their own weights")
 
 
 func _test_reputation_breaks_an_even_squad() -> void:
@@ -97,6 +110,23 @@ func _test_divisions_playoff_is_separate() -> void:
 	for row in playoff.get("rows", []):
 		chances += float(row.get("title_chance", 0.0))
 	_assert(chances > 98.0, "playoff title chances cover the field (%.1f)" % chances)
+
+
+func _test_runtime_playoff_settings() -> void:
+	var unit := _league_unit(4)
+	unit["rules"]["playoff_scope"] = "PER_DIVISION"
+	unit["playoff"] = {"enabled": false, "teams": 2, "scope": "OVERALL"}
+	var squads := _squads([64, 64, 64, 64])
+	var coaches := _coaches([10, 10, 10, 10])
+	var disabled := Preview.build(unit, 1, squads, coaches)
+	_assert(_section(disabled, "playoff").is_empty(), "disabled runtime playoff is omitted despite positive template slots")
+	unit["playoff"]["enabled"] = true
+	_assert(Preview._playoff_scope(unit) == "OVERALL", "forecast uses the runtime playoff scope")
+	var rows: Array = _section(Preview.build(unit, 1, squads, coaches), "playoff").get("rows", [])
+	var qualify_total := 0.0
+	for row in rows:
+		qualify_total += float(row["qualify_chance"])
+	_assert(is_equal_approx(qualify_total, 200.0), "four clubs compete for the two runtime slots")
 
 
 func _test_cup_names_a_stage_and_a_winner() -> void:

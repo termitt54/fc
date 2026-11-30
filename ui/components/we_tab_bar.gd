@@ -5,13 +5,15 @@ extends HBoxContainer
 
 signal tab_selected(index: int)
 
+@export var compact := false
+
 var _tabs: PackedStringArray = PackedStringArray()
 var _current: int = 0
 var _buttons: Array[Button] = []
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 8)
+	add_theme_constant_override("separation", 2 if compact else 4)
 
 
 func set_tabs(titles: PackedStringArray) -> void:
@@ -23,7 +25,7 @@ func set_tabs(titles: PackedStringArray) -> void:
 		var button := Button.new()
 		button.text = _tabs[i]
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(0, 36)
+		button.custom_minimum_size = Vector2(0, 28 if compact else 36)
 		button.pressed.connect(_on_pressed.bind(i))
 		add_child(button)
 		_buttons.append(button)
@@ -50,29 +52,19 @@ func _on_pressed(index: int) -> void:
 
 
 func _style_button(button: Button, selected: bool) -> void:
-	var normal := _tab_box(
-		WeTokens.ACCENT_SOFT if selected else Color(1, 1, 1, 0.03),
-		Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.4) if selected else Color(0, 0, 0, 0)
-	)
-	var hover := _tab_box(Color(1, 1, 1, 0.08), WeTokens.BORDER)
-	button.add_theme_stylebox_override("normal", normal)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", normal)
-	button.add_theme_stylebox_override("focus", hover)
-	button.add_theme_color_override("font_color", WeTokens.ACCENT if selected else WeTokens.TEXT_MUTED)
+	button.add_theme_stylebox_override("normal", _tab_surface(selected))
+	button.add_theme_stylebox_override("hover", _tab_surface(selected, true))
+	button.add_theme_stylebox_override("pressed", _tab_surface(true))
+	button.add_theme_stylebox_override("focus", WeTokens.focus_outline())
+	button.add_theme_color_override("font_color", WeTokens.TEXT if selected else WeTokens.TEXT_MUTED)
 	button.add_theme_color_override("font_hover_color", WeTokens.TEXT)
-	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_font_size_override("font_size", 12 if compact else 14)
 
 
-func _tab_box(bg: Color, border: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = bg
-	if border.a > 0.0:
-		box.set_border_width_all(1)
-		box.border_color = border
-	box.set_corner_radius_all(WeTokens.RADIUS_SM)
-	box.content_margin_left = 16
-	box.content_margin_right = 16
-	box.content_margin_top = 9
-	box.content_margin_bottom = 9
-	return WeTokens.polish_style(box)
+func _tab_surface(selected: bool, hovered: bool = false) -> StyleBoxFlat:
+	var style := WeTokens.tab_surface(selected, hovered)
+	if compact:
+		style.content_margin_left = 8
+		style.content_margin_right = 8
+		style.set_corner_radius_all(8)
+	return style

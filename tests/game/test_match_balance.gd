@@ -18,16 +18,15 @@ func _run() -> void:
 	Config.reset_to_defaults(false)
 	var rows: Array = []
 	if not "--balance-focus=midfield" in OS.get_cmdline_user_args():
-		rows.append(_series("equal_control", 65, 65, "control", "control"))
-		rows.append(_series("strong_vs_weak", 80, 50, "control", "control"))
-		rows.append(_series("tired_vs_fresh", 65, 65, "control", "control", 55))
-		rows.append(_series("coach_18_vs_4", 65, 65, "control", "control", 100, 18, 4))
-		for style in ["tiki_taka", "vertical", "kick_rush", "pressing", "park_bus", "counter"]:
-			rows.append(_series("%s_vs_control" % style, 65, 65, style, "control"))
-		rows.append(_series("specialists_control_equal", 65, 65, "control", "control", 100, 10, 10, true))
-		rows.append(_series("specialists_pressing_vs_control", 65, 65, "pressing", "control", 100, 10, 10, true))
-	rows.append(_series("midfield_backup_plan", 65, 65, "control", "control", 100, 20, 20, false, true))
-	rows.append(_series("midfield_pressure_opponent", 65, 65, "control", "pressing", 100, 20, 20, false, true))
+		rows.append(_series("equal_attacking", 65, 65, "attacking", "attacking"))
+		rows.append(_series("strong_vs_weak", 80, 50, "attacking", "attacking"))
+		rows.append(_series("tired_vs_fresh", 65, 65, "attacking", "attacking", 55))
+		rows.append(_series("coach_18_vs_4", 65, 65, "attacking", "attacking", 100, 18, 4))
+		rows.append(_series("defensive_vs_attacking", 65, 65, "defensive", "attacking"))
+		rows.append(_series("specialists_attacking_equal", 65, 65, "attacking", "attacking", 100, 10, 10, true))
+		rows.append(_series("specialists_defensive_vs_attacking", 65, 65, "defensive", "attacking", 100, 10, 10, true))
+	rows.append(_series("midfield_weaker_pressure", 65, 65, "attacking", "attacking", 100, 20, 20, false, true))
+	rows.append(_series("midfield_defensive_opponent", 65, 65, "attacking", "defensive", 100, 20, 20, false, true))
 	var report := {"seed": SEED, "samples_per_scenario": SAMPLES,
 		"neutral": true, "default_knobs": Config.snapshot(), "scenarios": rows}
 	for arg in OS.get_cmdline_user_args():
@@ -57,17 +56,12 @@ func _series(label: String, ca_a: int, ca_b: int, style_a: String, style_b: Stri
 			player["club_id"] = 2
 	var sa := {"club_id": 1, "reputation": 500, "squad": a, "coach": _coach(style_a, coach_a)}
 	var sb := {"club_id": 2, "reputation": 500, "squad": b, "coach": _coach(style_b, coach_b)}
-	if midfield and style_b == "control":
+	if midfield and style_b == "attacking":
 		# Keep A fixed; this opponent has weaker pressure than the second scenario.
 		for player in b:
 			player["attributes"]["physical"]["stamina"] = 8
-			player["attributes"]["physical"]["stamina"] = 8
 			player["attributes"]["physical"]["pace"] = 8
 			player.erase("_match_ratings")
-	if specialised:
-		for spec in [sa, sb]:
-			spec["coach"]["primary_formation"] = "2-4-1"
-			spec["coach"]["backup_formation"] = "2-3-2" if spec["coach"]["backup_style"] == "tiki_taka" else "3-1-3"
 	var wins := 0
 	var draws := 0
 	var losses := 0
@@ -139,14 +133,6 @@ func _squad(club_id: int, ca: int, condition: int) -> Array:
 	return squad
 
 func _coach(style: String, level: int) -> Dictionary:
-	var backup := str(Tactics.relatives_for_style(style)[0])
-	var formation := str(Tactics.formations_for_style(style)[0])
-	var alternative := str(Tactics.formations_for_style(backup)[0])
-	for candidate in Tactics.formations_for_style(backup):
-		if candidate != formation:
-			alternative = str(candidate)
-	return {"id": 1, "primary_style": style, "backup_style": backup,
-		"primary_formation": formation, "backup_formation": alternative,
-		"style": Tactics.mentality_of_style(style),
+	return {"id": 1, "style": Tactics.normalize_style(style),
 		"attributes": {"tactics": level, "motivation": level, "discipline": level}}
 

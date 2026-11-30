@@ -7,9 +7,12 @@ const CoachMarketViewScript := preload("res://scenes/game/coach_market_view.gd")
 const MAIN_MENU_PATH := "res://scenes/main_menu/main_menu.tscn"
 const SaveStoreScript := preload("res://game/save_store.gd")
 const WeMessageScene := preload("res://ui/components/we_message_dialog.tscn")
+const StatsRankingDialog := preload("res://scenes/game/stats_ranking_dialog.gd")
+const StatsRankingScene := preload("res://scenes/game/stats_ranking_dialog.tscn")
 const LeagueMovementScript := preload("res://game/league_movement.gd")
 const PlayoffManagerScript := preload("res://game/playoff_manager.gd")
 const PlayoffBracketViewScript := preload("res://scenes/game/playoff_bracket_view.gd")
+const PlayoffSeriesDialog := preload("res://scenes/game/playoff_series_dialog.gd")
 const UnitSeasonStatsScript := preload("res://game/unit_season_stats.gd")
 
 const TAB_TABLE := 0
@@ -30,9 +33,17 @@ const STANDINGS_STAT_W := 30
 const STANDINGS_GOALS_W := 58
 const STANDINGS_GD_W := 42
 const STANDINGS_PTS_W := 44
+const STATS_PREVIEW_ROWS := 8
+const STATS_RANK_W := 18
+const STATS_FLAG_W := 20
+const STATS_CLUB_W := 52
+const STATS_METRIC_W := 36
+const RANKING_PLACE_W := 40
+const RANKING_METRIC_W := 52
 const LOGO_SIZE := 30
 const LOGO_SIZE_CALENDAR := 22
-const CALENDAR_COLUMNS := 3
+const CALENDAR_COLUMNS := 4
+const CALENDAR_MATCH_WIDTH := 340.0
 
 @onready var _menu_button: WeButton = %MenuButton
 @onready var _tournament_select: WeSelectField = %TournamentSelect
@@ -51,6 +62,7 @@ const CALENDAR_COLUMNS := 3
 @onready var _sim_button: WeButton = %SimButton
 @onready var _total_days_label: Label = %TotalDaysLabel
 @onready var _new_season_button: WeButton = %NewSeasonButton
+@onready var _tab_track: PanelContainer = %TabTrack
 @onready var _tab_bar: WeTabBar = %TabBar
 @onready var _body: PanelContainer = %Body
 @onready var _scroll: ScrollContainer = %Scroll
@@ -66,7 +78,7 @@ const CALENDAR_COLUMNS := 3
 
 var _coaches_view: VBoxContainer
 
-const NAV_HEIGHT := 38.0
+const NAV_HEIGHT := 40.0
 
 var _current_tab: int = TAB_TABLE
 var _suppress_select: bool = false
@@ -74,6 +86,10 @@ var _message_dialog: WeMessageDialog
 var _table_mode: String = TABLE_MODE_DIVISIONS
 var _history_tab: int = 0
 var _stats_scope: int = 0
+var _stats_ranking: StatsRankingDialog
+var _stats_players: Dictionary = {}
+var _stats_countries: Dictionary = {}
+var _stats_flag_textures: Dictionary = {}
 var _logo_cache: Dictionary = {}
 var _menu_popup: PopupPanel
 var _menu_list: VBoxContainer
@@ -199,7 +215,7 @@ func _ready() -> void:
 func _apply_chrome_styles() -> void:
 	_header_card.add_theme_stylebox_override(
 		"panel",
-		WeTokens.elevated(WeTokens.SURFACE_RAISED, WeTokens.BORDER, WeTokens.RADIUS_LG, 0, 12.0)
+		WeTokens.panel(WeTokens.SURFACE_RAISED, WeTokens.BORDER, WeTokens.RADIUS_LG, 0)
 	)
 	_clock_frame.add_theme_stylebox_override(
 		"panel",
@@ -210,6 +226,7 @@ func _apply_chrome_styles() -> void:
 		WeTokens.panel(WeTokens.SURFACE, WeTokens.BORDER, WeTokens.RADIUS_LG, 0)
 	)
 	_style_nav_track()
+	_tab_track.add_theme_stylebox_override("panel", WeTokens.fill(WeTokens.INSET, WeTokens.RADIUS_SM, 4, 2))
 
 
 func _setup_message_dialog() -> void:
@@ -596,7 +613,7 @@ func _content_tab_code() -> int:
 func _show_tournament_view() -> void:
 	_directory_mode = ""
 	_return_to_directory = ""
-	_tab_bar.visible = true
+	_tab_track.visible = true
 	_scroll.visible = true
 	if _team_card != null:
 		_team_card.visible = false
@@ -611,7 +628,7 @@ func _show_tournament_view() -> void:
 
 
 func _show_team_card_view() -> void:
-	_tab_bar.visible = false
+	_tab_track.visible = false
 	_scroll.visible = false
 	if _national_team_card != null:
 		_national_team_card.visible = false
@@ -626,7 +643,7 @@ func _show_team_card_view() -> void:
 
 
 func _show_national_team_card_view() -> void:
-	_tab_bar.visible = false
+	_tab_track.visible = false
 	_scroll.visible = false
 	if _team_card != null:
 		_team_card.visible = false
@@ -641,7 +658,7 @@ func _show_national_team_card_view() -> void:
 
 
 func _show_player_card_view() -> void:
-	_tab_bar.visible = false
+	_tab_track.visible = false
 	_scroll.visible = false
 	if _national_team_card != null:
 		_national_team_card.visible = false
@@ -656,7 +673,7 @@ func _show_player_card_view() -> void:
 
 
 func _show_coach_card_view() -> void:
-	_tab_bar.visible = false
+	_tab_track.visible = false
 	_scroll.visible = false
 	if _national_team_card != null:
 		_national_team_card.visible = false
@@ -672,7 +689,7 @@ func _show_coach_card_view() -> void:
 
 func _show_directory(mode: String) -> void:
 	_directory_mode = mode
-	_tab_bar.visible = false
+	_tab_track.visible = false
 	_scroll.visible = false
 	if _team_card != null:
 		_team_card.visible = false
@@ -801,61 +818,27 @@ func _align_header_controls() -> void:
 func _style_nav_track() -> void:
 	if _nav_track == null:
 		return
-	var box := StyleBoxFlat.new()
-	box.bg_color = WeTokens.INSET
-	box.set_border_width_all(1)
-	box.border_color = WeTokens.BORDER_STRONG
-	box.set_corner_radius_all(12)
-	box.content_margin_left = 3
-	box.content_margin_right = 3
-	box.content_margin_top = 3
-	box.content_margin_bottom = 3
-	_nav_track.add_theme_stylebox_override("panel", WeTokens.polish_style(box))
+	_nav_track.add_theme_stylebox_override("panel", WeTokens.fill(WeTokens.INSET, WeTokens.RADIUS_SM, 4, 0))
 	_nav_track.custom_minimum_size.y = NAV_HEIGHT
 
 
 func _style_nav_link(button: WeButton, selected: bool) -> void:
 	if button == null:
 		return
-	button.custom_minimum_size.y = NAV_HEIGHT - 6.0
+	button.custom_minimum_size.y = NAV_HEIGHT - 4.0
 	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.clip_contents = true
-	var face := WeTokens.font_semibold()
-	if face != null:
-		button.add_theme_font_override("font", face)
-	var normal := _nav_segment(
-		WeTokens.ACCENT_SOFT_STRONG if selected else Color(0, 0, 0, 0),
-		Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.55) if selected else Color(0, 0, 0, 0)
-	)
-	var hover := _nav_segment(
-		WeTokens.ACCENT_SOFT if selected else Color(1, 1, 1, 0.08),
-		Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.75) if selected else Color(1, 1, 1, 0.1)
-	)
-	button.add_theme_stylebox_override("normal", normal)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", hover)
-	button.add_theme_stylebox_override("focus", hover)
-	button.add_theme_stylebox_override("disabled", _nav_segment(Color(1, 1, 1, 0.03), Color(0, 0, 0, 0)))
-	button.add_theme_color_override("font_color", WeTokens.ACCENT if selected else WeTokens.TEXT)
-	button.add_theme_color_override("font_hover_color", Color(1, 1, 1, 1))
-	button.add_theme_color_override("font_pressed_color", WeTokens.ACCENT if selected else WeTokens.TEXT)
+	button.add_theme_stylebox_override("normal", WeTokens.tab_surface(selected))
+	button.add_theme_stylebox_override("hover", WeTokens.tab_surface(selected, true))
+	button.add_theme_stylebox_override("pressed", WeTokens.tab_surface(true))
+	button.add_theme_stylebox_override("focus", WeTokens.focus_outline())
+	button.add_theme_stylebox_override("disabled", WeTokens.tab_surface(false))
+	button.add_theme_color_override("font_color", WeTokens.TEXT if selected else WeTokens.TEXT_MUTED)
+	button.add_theme_color_override("font_hover_color", WeTokens.TEXT)
+	button.add_theme_color_override("font_pressed_color", WeTokens.TEXT)
 	button.add_theme_color_override("font_disabled_color", WeTokens.TEXT_DIM)
 	button.add_theme_font_size_override("font_size", 13)
-
-
-func _nav_segment(bg: Color, border: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = bg
-	if border.a > 0.0:
-		box.set_border_width_all(1)
-		box.border_color = border
-	box.set_corner_radius_all(9)
-	box.content_margin_left = 14
-	box.content_margin_right = 14
-	box.content_margin_top = 0
-	box.content_margin_bottom = 0
-	return WeTokens.polish_style(box)
 
 
 func _on_team_card_closed() -> void:
@@ -1183,6 +1166,7 @@ func _show_fatal(message: String) -> void:
 		_sim_button.visible = false
 	_new_season_button.visible = false
 	_tournament_select.clear_items()
+	_tab_track.hide()
 	_tab_bar.set_tabs(PackedStringArray())
 	_clear_content()
 	_empty_state.visible = true
@@ -1319,7 +1303,7 @@ func _mode_chip_style(on: bool, hover: bool) -> StyleBoxFlat:
 		bg = WeTokens.ACCENT_SOFT_STRONG
 	elif hover:
 		bg = Color(1, 1, 1, 0.06)
-	return WeTokens.fill(bg, 7, 12, 4)
+	return WeTokens.fill(bg, WeTokens.RADIUS_SM, 12, 4)
 
 
 func _standings_zone_kinds(zones: Dictionary) -> PackedStringArray:
@@ -1406,10 +1390,10 @@ func _standings_card(unit: Dictionary, division: int, title: String, zones: Dict
 	panel.clip_contents = true
 	panel.add_theme_stylebox_override(
 		"panel",
-		WeTokens.panel(WeTokens.SURFACE, WeTokens.BORDER, 12, 1)
+		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, 12, 4)
 	)
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 0)
+	root.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	panel.add_child(root)
 	if not title.is_empty():
 		root.add_child(_standings_title(title))
@@ -1432,15 +1416,14 @@ func _standings_card(unit: Dictionary, division: int, title: String, zones: Dict
 			unit,
 			standing,
 			i + 1,
-			str(zones.get(club_id, "")),
-			i == rows.size() - 1
+			str(zones.get(club_id, ""))
 		))
 	return panel
 
 
 func _standings_title(title: String) -> PanelContainer:
 	var band := PanelContainer.new()
-	var box := WeTokens.fill(Color(1, 1, 1, 0.04), 0, 12, 8)
+	var box := WeTokens.table_header(12, 8)
 	band.add_theme_stylebox_override("panel", box)
 	var label := Label.new()
 	label.text = title
@@ -1452,10 +1435,10 @@ func _standings_title(title: String) -> PanelContainer:
 	return band
 
 
-func _standings_columns() -> HBoxContainer:
-	var row := _standings_shell(Color(0, 0, 0, 0.16), Color(1, 1, 1, 0.06), true, Color(0, 0, 0, 0.16))
+func _standings_columns() -> PanelContainer:
+	var row := _standings_row_panel(WeTokens.fill(WeTokens.INSET, WeTokens.TABLE_ROW_RADIUS, 8, 4))
 	var cols := _standings_line()
-	_standings_body(row).add_child(cols)
+	row.add_child(cols)
 	cols.add_child(_standings_value("#", STANDINGS_PLACE_W, WeTokens.TEXT_DIM))
 	cols.add_child(_standings_logo_gap())
 	cols.add_child(_standings_value("Клуб", 0, WeTokens.TEXT_DIM, false, true))
@@ -1471,23 +1454,20 @@ func _standings_row(
 	unit: Dictionary,
 	standing: Dictionary,
 	place: int,
-	zone: String,
-	last: bool
-) -> HBoxContainer:
-	var bg := Color(0, 0, 0, 0)
-	var stripe := Color(0, 0, 0, 0)
+	zone: String
+) -> PanelContainer:
+	var style := WeTokens.table_row(place % 2 == 0)
+	var place_color := WeTokens.TEXT_MUTED
 	if not zone.is_empty():
-		var tone := _zone_color(zone)
-		bg = Color(tone.r, tone.g, tone.b, 0.16)
-		stripe = tone
-	var row := _standings_shell(bg, Color(1, 1, 1, 0.05), not last, stripe)
+		place_color = _zone_color(zone)
+		style.bg_color = WeTokens.SURFACE.lerp(place_color, 0.08)
+	var row := _standings_row_panel(style)
 	if not zone.is_empty():
 		row.tooltip_text = _zone_hint(zone)
 	var cols := _standings_line()
-	_standings_body(row).add_child(cols)
+	row.add_child(cols)
 
 	var club_id := int(standing.get("club_id", 0))
-	var place_color := stripe if not zone.is_empty() else WeTokens.TEXT_MUTED
 	var place_label := _standings_value(str(place), STANDINGS_PLACE_W, place_color, true)
 	cols.add_child(place_label)
 	cols.add_child(_club_logo_rect(unit, club_id, STANDINGS_LOGO))
@@ -1515,38 +1495,11 @@ func _standings_row(
 	return row
 
 
-func _standings_shell(bg: Color, line: Color, draw_line: bool, stripe: Color = Color(0, 0, 0, 0)) -> HBoxContainer:
-	var row := HBoxContainer.new()
+func _standings_row_panel(style: StyleBoxFlat) -> PanelContainer:
+	var row := PanelContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 0)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-
-	var mark := ColorRect.new()
-	mark.custom_minimum_size = Vector2(3, 0)
-	mark.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mark.color = stripe
-	row.add_child(mark)
-
-	var body := PanelContainer.new()
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box := WeTokens.fill(bg, 0, 0, 0)
-	box.content_margin_left = 8
-	box.content_margin_right = 10
-	box.content_margin_top = 5
-	box.content_margin_bottom = 5
-	if draw_line:
-		box.border_width_bottom = 1
-		box.border_color = line
-		box.content_margin_bottom = 6
-	body.add_theme_stylebox_override("panel", box)
-	row.add_child(body)
+	row.add_theme_stylebox_override("panel", style)
 	return row
-
-
-func _standings_body(row: HBoxContainer) -> PanelContainer:
-	return row.get_child(1) as PanelContainer
 
 
 func _standings_line() -> HBoxContainer:
@@ -1597,8 +1550,8 @@ func _points_badge(text: String) -> PanelContainer:
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.add_theme_stylebox_override("panel", WeTokens.fill(WeTokens.ACCENT_SOFT, 6, 0, 1))
-	var label := _standings_value(text, 0, WeTokens.ACCENT, true)
+	pill.add_theme_stylebox_override("panel", WeTokens.fill(WeTokens.SURFACE_RAISED, 8, 0, 1))
+	var label := _standings_value(text, 0, WeTokens.TEXT, true)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pill.add_child(label)
@@ -1719,6 +1672,7 @@ func _open_club_card(unit: Dictionary, club_id: int) -> void:
 
 func _build_stats_view(unit: Dictionary) -> void:
 	var tabs := WeTabBar.new()
+	tabs.compact = true
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.set_tabs(PackedStringArray(["Текущий сезон", "Всё время"]))
 	tabs.select(_stats_scope, false)
@@ -1731,7 +1685,7 @@ func _build_stats_view(unit: Dictionary) -> void:
 	_content.add_child(tabs)
 
 	if _stats_scope == 0:
-		_build_stats_boards(unit, null, "Матчей ещё не было — бомбардиры и остальные лидеры появятся после первого тура.")
+		_build_stats_boards(unit, UnitSeasonStatsScript.ensure(unit), "Лидеры появятся после первых матчей.")
 		return
 
 	var career := GameSession.career_player_stats(unit)
@@ -1748,47 +1702,94 @@ func _build_stats_view(unit: Dictionary) -> void:
 	)
 
 
-func _build_stats_boards(unit: Dictionary, bag: Variant, empty_text: String) -> void:
-	var has_rows := false
-	if bag == null:
-		has_rows = UnitSeasonStatsScript.has_leaders(unit)
-	else:
-		has_rows = UnitSeasonStatsScript.has_leaders_in(bag)
-	if not has_rows:
+func _build_stats_boards(unit: Dictionary, bag: Dictionary, empty_text: String) -> void:
+	_stats_players.clear()
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+
+	if not UnitSeasonStatsScript.has_leaders_in(bag):
+		grid.free()
 		_content.add_child(_hint_label(empty_text))
 		return
-
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
 	_content.add_child(grid)
 
 	for board in UnitSeasonStatsScript.BOARDS:
-		if typeof(board) != TYPE_DICTIONARY:
-			continue
-		var block := _stats_board(unit, board, 0, 12, bag)
-		block.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(block)
+		var ranked := UnitSeasonStatsScript.leaders_in(bag, str(board["field"]), STATS_PREVIEW_ROWS + 1)
+		var more := _open_stats_ranking.bind(unit, board, bag) if ranked.size() > STATS_PREVIEW_ROWS else Callable()
+		grid.add_child(_stats_board(unit, board, ranked, 0, STATS_PREVIEW_ROWS, more))
 
 
-func _stats_board(unit: Dictionary, board: Dictionary, offset: int = 0, limit: int = 12, bag: Variant = null) -> Control:
-	var field := str(board.get("field", ""))
-	var column := str(board.get("column", ""))
-	var root := _report_card(str(board.get("title", "")))
-	var panel := root.get_parent() as PanelContainer
+func _stats_board(
+	unit: Dictionary, board: Dictionary, ranked: Array, offset: int, limit: int, open_ranking: Callable = Callable()
+) -> PanelContainer:
+	var accent: Color = board["accent"]
+	var root := _report_card(str(board["title"]))
+	var banner := root.get_child(0) as PanelContainer
+	banner.add_theme_stylebox_override(
+		"panel", WeTokens.fill(WeTokens.SURFACE.lerp(accent, 0.13), WeTokens.TABLE_ROW_RADIUS, 12, 8)
+	)
+	var title := banner.get_child(0) as Label
+	title.add_theme_color_override("font_color", accent)
+	title.add_theme_font_size_override("font_size", 14)
+	if open_ranking.is_valid():
+		banner.remove_child(title)
+		var heading := HBoxContainer.new()
+		heading.add_theme_constant_override("separation", 8)
+		banner.add_child(heading)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.clip_text = true
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		heading.add_child(title)
 
-	var ranked: Array = UnitSeasonStatsScript.leaders_in(bag, field, offset + limit) if bag != null else UnitSeasonStatsScript.leaders(unit, field, offset + limit)
-	var rows := ranked.slice(offset, offset + limit)
-	root.add_child(_stats_header_row(column))
-	if rows.is_empty():
-		root.add_child(_hint_label("Пока нет"))
-		return panel
+		var more := WeButton.new()
+		more.kind = WeButton.Kind.LINK
+		more.text = "↗"
+		more.tooltip_text = "Открыть полный рейтинг"
+		more.accessibility_name = more.tooltip_text
+		more.custom_minimum_size = Vector2(24, 24)
+		more.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		more.ready.connect(func():
+			more.add_theme_color_override("font_color", accent)
+			more.add_theme_font_size_override("font_size", 12)
+		)
+		more.pressed.connect(open_ranking)
+		heading.add_child(more)
+	root.add_child(_stats_header_row(str(board["column"]), accent))
+	_append_stats_rows(root, unit, board, ranked, offset, limit)
+	return root.get_parent() as PanelContainer
 
-	for i in rows.size():
-		root.add_child(_stats_data_row(unit, rows[i], offset + i + 1, field, i % 2 == 1))
-	return panel
+
+func _append_stats_rows(
+	host: VBoxContainer, unit: Dictionary, board: Dictionary, ranked: Array, offset: int, limit: int,
+	detailed: bool = false
+) -> void:
+	if ranked.is_empty():
+		host.add_child(_hint_label("Пока нет игроков в рейтинге"))
+		return
+	for i in range(offset, mini(ranked.size(), offset + limit)):
+		host.add_child(_stats_data_row(unit, ranked[i], i + 1, str(board["field"]), board["accent"], detailed))
+
+
+func _open_stats_ranking(unit: Dictionary, board: Dictionary, bag: Dictionary) -> void:
+	_stop_simulation()
+	var ranked := UnitSeasonStatsScript.leaders_in(bag, str(board["field"]), bag.size())
+	if ranked.is_empty():
+		return
+	var dialog := StatsRankingScene.instantiate() as StatsRankingDialog
+	_stats_ranking = dialog
+	add_child(dialog)
+	dialog.show_ranking(
+		str(board["title"]),
+		"Текущий сезон" if _stats_scope == 0 else "Всё время",
+		ranked.size(),
+		board["accent"],
+		_stats_header_row(str(board["column"]), board["accent"], true),
+		func(rows: VBoxContainer, offset: int, limit: int):
+			_append_stats_rows(rows, unit, board, ranked, offset, limit, true)
+	)
 
 
 func _report_card(title: String, note: String = "") -> VBoxContainer:
@@ -1796,9 +1797,9 @@ func _report_card(title: String, note: String = "") -> VBoxContainer:
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	panel.clip_contents = true
-	panel.add_theme_stylebox_override("panel", WeTokens.panel(WeTokens.SURFACE, WeTokens.BORDER, 12, 1))
+	panel.add_theme_stylebox_override("panel", WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, 12, 4))
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 0)
+	root.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	panel.add_child(root)
 	root.add_child(_standings_title(title))
 	if not note.is_empty():
@@ -1811,62 +1812,103 @@ func _report_card(title: String, note: String = "") -> VBoxContainer:
 	return root
 
 
-func _report_row(header: bool = false, leader: bool = false) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var bg := Color(0, 0, 0, 0.16) if header else Color(0, 0, 0, 0)
-	var stripe := Color(0, 0, 0, 0.16) if header else Color(0, 0, 0, 0)
-	if leader and not header:
-		bg = Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.10)
-		stripe = WeTokens.ACCENT
-	var shell := _standings_shell(bg, Color(1, 1, 1, 0.05), true, stripe)
-	panel.add_child(shell)
+func _report_row(header: bool = false, leader: bool = false, alternate: bool = false) -> PanelContainer:
+	var style := WeTokens.table_header(8, 4) if header else WeTokens.table_row(alternate)
+	if leader:
+		style.bg_color = style.bg_color.lerp(WeTokens.ACCENT, 0.10)
+	var panel := _standings_row_panel(style)
 	var cols := _standings_line()
-	_standings_body(shell).add_child(cols)
+	panel.add_child(cols)
 	panel.set_meta("columns", cols)
 	return panel
 
 
-func _stats_header_row(column: String) -> PanelContainer:
+func _stats_header_row(column: String, accent: Color, detailed: bool = false) -> PanelContainer:
 	var row := _report_row(true)
 	var cols: HBoxContainer = row.get_meta("columns")
-	cols.add_child(_standings_value("#", STANDINGS_PLACE_W, WeTokens.TEXT_DIM))
-	cols.add_child(_standings_value("Игрок", 0, WeTokens.TEXT_DIM, false, true))
-	var club := _standings_value("Клуб", 96, WeTokens.TEXT_DIM)
+	cols.add_theme_constant_override("separation", 4)
+	cols.add_child(_standings_value("#", RANKING_PLACE_W if detailed else STATS_RANK_W, WeTokens.TEXT_DIM))
+	cols.add_child(_standings_value("", STATS_FLAG_W, WeTokens.TEXT_DIM))
+	cols.add_child(_standings_value("Игрок", 0, WeTokens.TEXT_MUTED, false, true))
+	var club := _standings_value("Клуб", STATS_CLUB_W, WeTokens.TEXT_MUTED)
 	club.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	cols.add_child(club)
-	cols.add_child(_standings_value(column, 52, WeTokens.ACCENT))
+	var metric := _standings_value(column, RANKING_METRIC_W if detailed else STATS_METRIC_W, accent, true)
+	if detailed:
+		metric.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	cols.add_child(metric)
 	return row
 
 
 func _stats_data_row(
-	unit: Dictionary,
-	row: Dictionary,
-	place: int,
-	field: String,
-	_zebra: bool
+	unit: Dictionary, row: Dictionary, place: int, field: String, accent: Color, detailed: bool = false
 ) -> PanelContainer:
-	var panel := _report_row(false, place == 1)
+	var panel := _report_row(false, false, place % 2 == 0)
+	var style := panel.get_theme_stylebox("panel") as StyleBoxFlat
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	if place == 1:
+		style.bg_color = style.bg_color.lerp(accent, 0.13)
 	var cols: HBoxContainer = panel.get_meta("columns")
-
+	cols.add_theme_constant_override("separation", 4)
 	var player_id := int(row.get("player_id", 0))
+	var player_info := _stats_player_info(player_id)
 	var player_name := str(row.get("name", "")).strip_edges()
-	if player_name.is_empty() and player_id > 0:
-		player_name = str(GameSession.get_player(player_id).get("name", "")).strip_edges()
+	if player_name.is_empty():
+		player_name = str(player_info.get("name", ""))
 	if player_name.is_empty():
 		player_name = "Игрок #%d" % player_id
-	var club_id := int(row.get("club_id", 0))
 
-	cols.add_child(_standings_value(str(place), STANDINGS_PLACE_W, WeTokens.ACCENT if place == 1 else WeTokens.TEXT_MUTED, place == 1))
+	var place_width := RANKING_PLACE_W if detailed else STATS_RANK_W
+	cols.add_child(_standings_value(str(place), place_width, accent if place == 1 else WeTokens.TEXT_MUTED, place == 1))
+	cols.add_child(_stats_flag(int(row.get("nationality_country_id", player_info.get("nationality_country_id", 0)))))
 	var player := _player_link(player_id, player_name)
 	player.tooltip_text = player_name
 	cols.add_child(player)
-	cols.add_child(_stats_club_cell(unit, club_id))
-	var metric := _points_badge(UnitSeasonStatsScript.format_metric(row, field))
-	metric.custom_minimum_size.x = 52
+	cols.add_child(_stats_club_cell(unit, int(row.get("club_id", 0))))
+	var metric_width := RANKING_METRIC_W if detailed else STATS_METRIC_W
+	var metric := _standings_value(UnitSeasonStatsScript.format_metric(row, field), metric_width, accent, true)
+	if detailed:
+		metric.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if field == "goal_contributions":
+		metric.mouse_filter = Control.MOUSE_FILTER_STOP
+		metric.tooltip_text = "Голы: %d · Передачи: %d" % [int(row.get("goals", 0)), int(row.get("assists", 0))]
 	cols.add_child(metric)
 	return panel
+
+
+func _stats_player_info(player_id: int) -> Dictionary:
+	if not _stats_players.has(player_id):
+		var player: Dictionary = NationalTeams.index_players(GameSession).get(player_id, {})
+		if player.is_empty():
+			player = GameSession.get_player_profile(player_id)
+		_stats_players[player_id] = {
+			"name": str(player.get("name", "")).strip_edges(),
+			"nationality_country_id": int(player.get("nationality_country_id", 0)),
+		}
+	return _stats_players[player_id]
+
+
+func _stats_flag(country_id: int) -> Control:
+	var slot := CenterContainer.new()
+	slot.custom_minimum_size.x = STATS_FLAG_W
+	slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if country_id <= 0 or not WorldDatabase.is_ready():
+		return slot
+	if not _stats_countries.has(country_id):
+		var result := CountryRepository.new().get_by_id(country_id)
+		_stats_countries[country_id] = result.get("data", {}) if result.get("success", false) else {}
+	var country: Dictionary = _stats_countries[country_id]
+	slot.tooltip_text = str(country.get("name", ""))
+	var path := str(country.get("flag_path", ""))
+	if not path.is_empty() and not _stats_flag_textures.has(path):
+		var absolute := ProjectSettings.globalize_path(path)
+		var flag := Image.load_from_file(absolute) if FileAccess.file_exists(absolute) else null
+		_stats_flag_textures[path] = WeTokens.texture_from_image(flag)
+	var texture: Texture2D = _stats_flag_textures.get(path)
+	if texture != null:
+		slot.add_child(WeTokens.make_tex_rect(texture, Vector2(STATS_FLAG_W, 13)))
+	return slot
 
 
 func _player_link(player_id: int, player_name: String) -> Button:
@@ -1875,7 +1917,6 @@ func _player_link(player_id: int, player_name: String) -> Button:
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.clip_text = true
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -1883,7 +1924,7 @@ func _player_link(player_id: int, player_name: String) -> Button:
 	button.add_theme_stylebox_override("normal", empty)
 	button.add_theme_stylebox_override("hover", empty)
 	button.add_theme_stylebox_override("pressed", empty)
-	button.add_theme_stylebox_override("focus", empty)
+	button.add_theme_stylebox_override("focus", WeTokens.focus_outline(4))
 	button.add_theme_color_override("font_color", WeTokens.TEXT)
 	button.add_theme_color_override("font_hover_color", WeTokens.ACCENT)
 	button.add_theme_color_override("font_pressed_color", WeTokens.ACCENT_DIM)
@@ -1894,13 +1935,13 @@ func _player_link(player_id: int, player_name: String) -> Button:
 
 func _stats_club_cell(unit: Dictionary, club_id: int) -> HBoxContainer:
 	var box := HBoxContainer.new()
-	box.custom_minimum_size = Vector2(96, 0)
-	box.add_theme_constant_override("separation", 6)
+	box.custom_minimum_size.x = STATS_CLUB_W
+	box.add_theme_constant_override("separation", 4)
 	_center_row(box)
-	box.add_child(_club_logo_rect(unit, club_id, STANDINGS_LOGO))
+	box.add_child(_club_logo_rect(unit, club_id, 16))
 	var short_name := GameSession.club_name(unit, club_id, true)
 	var full_name := GameSession.club_name(unit, club_id)
-	var label := _standings_value(short_name, 68, WeTokens.TEXT_MUTED)
+	var label := _standings_value(short_name, STATS_CLUB_W - 20, WeTokens.TEXT_MUTED)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.tooltip_text = full_name
 	box.add_child(label)
@@ -1911,6 +1952,8 @@ func _stats_club_cell(unit: Dictionary, club_id: int) -> HBoxContainer:
 func _open_stats_player(player_id: int) -> void:
 	if player_id < 1:
 		return
+	if is_instance_valid(_stats_ranking) and _stats_ranking.visible:
+		_stats_ranking.close()
 	_show_player_card_view()
 	_player_card.open_for(player_id)
 
@@ -1933,7 +1976,9 @@ func _build_calendar_view(unit: Dictionary) -> void:
 			_content.add_child(_hint_label("Календарь пуст — добавьте клубы и правила матчей в редакторе."))
 		return
 
-	for day in by_day.keys():
+	var days := by_day.keys()
+	days.sort()
+	for day in days:
 		var day_num: int = int(day)
 		var is_today := day_num == GameSession.season_day
 		var title := "День %d" % day_num
@@ -1948,33 +1993,63 @@ func _build_calendar_view(unit: Dictionary) -> void:
 			title += " · " + str(day_matches[0].get("cup_stage", "Кубок"))
 		elif circle > 0:
 			title += " · %d-й круг" % circle
-		_content.add_child(_section_title(title))
-
-		var panel := _surface_panel()
-		var grid := GridContainer.new()
-		grid.columns = CALENDAR_COLUMNS
-		grid.add_theme_constant_override("h_separation", 8)
-		grid.add_theme_constant_override("v_separation", 8)
-		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		panel.add_child(grid)
-
-		for i in day_matches.size():
-			var cell := _match_row(unit, day_matches[i], i % 2 == 1)
-			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			grid.add_child(cell)
-		_content.add_child(panel)
+		_content.add_child(_calendar_day_card(unit, day_matches, title, is_today))
 
 
-func _match_row(unit: Dictionary, match_row: Dictionary, zebra: bool) -> PanelContainer:
+func _calendar_day_card(unit: Dictionary, matches: Array, title: String, is_today: bool) -> PanelContainer:
+	var body := _report_card(title)
+	var banner := body.get_child(0) as PanelContainer
+	if is_today:
+		banner.add_theme_stylebox_override(
+			"panel", WeTokens.fill(WeTokens.SURFACE_RAISED.lerp(WeTokens.ACCENT, 0.13), WeTokens.TABLE_ROW_RADIUS, 12, 8)
+		)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 8)
+	var day_label := banner.get_child(0) as Label
+	banner.remove_child(day_label)
+	banner.add_child(heading)
+	day_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	day_label.clip_text = true
+	day_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if is_today:
+		day_label.add_theme_color_override("font_color", WeTokens.ACCENT)
+	heading.add_child(day_label)
+
+	var progress := _section_title("")
+	progress.add_theme_font_size_override("font_size", 12)
+	heading.add_child(progress)
+
+	var grid := GridContainer.new()
+	grid.columns = CALENDAR_COLUMNS
+	grid.resized.connect(func():
+		grid.columns = clampi(floori(grid.size.x / CALENDAR_MATCH_WIDTH), 1, CALENDAR_COLUMNS)
+	)
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", WeTokens.TABLE_ROW_GAP)
+	body.add_child(grid)
+	var played := 0
+	for i in matches.size():
+		var match_row: Dictionary = matches[i]
+		if bool(match_row.get("played", false)):
+			played += 1
+		var cell := _match_row(unit, match_row, i % 2 == 1, true)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(cell)
+	progress.text = "%d из %d сыграно" % [played, matches.size()]
+	return body.get_parent() as PanelContainer
+
+
+func _match_row(unit: Dictionary, match_row: Dictionary, zebra: bool, compact: bool = false) -> PanelContainer:
 	var row := PanelContainer.new()
 	var bg := Color(1, 1, 1, 0.04) if zebra else Color(1, 1, 1, 0.02)
-	row.add_theme_stylebox_override("panel", WeTokens.fill(bg, 8, 8, 8))
+	row.add_theme_stylebox_override("panel", WeTokens.table_row(zebra) if compact else WeTokens.fill(bg, 8, 8, 8))
 	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 6)
+	cols.add_theme_constant_override("separation", 4 if compact else 6)
 	row.add_child(cols)
 
 	var home_id: int = int(match_row.get("home_id", 0))
 	var away_id: int = int(match_row.get("away_id", 0))
+	var logo_size := 18 if compact else LOGO_SIZE_CALENDAR
 
 	var home_side := HBoxContainer.new()
 	home_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1983,7 +2058,7 @@ func _match_row(unit: Dictionary, match_row: Dictionary, zebra: bool) -> PanelCo
 	var home_label := _col_label(GameSession.club_name(unit, home_id, false), 0, WeTokens.TEXT, true)
 	home_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	home_side.add_child(home_label)
-	home_side.add_child(_club_logo_rect(unit, home_id, LOGO_SIZE_CALENDAR))
+	home_side.add_child(_club_logo_rect(unit, home_id, logo_size))
 	cols.add_child(home_side)
 
 	var score := Label.new()
@@ -1997,14 +2072,33 @@ func _match_row(unit: Dictionary, match_row: Dictionary, zebra: bool) -> PanelCo
 		score.text = "—:—"
 		score.add_theme_color_override("font_color", WeTokens.TEXT_DIM)
 	score.add_theme_font_size_override("font_size", 12)
-	cols.add_child(score)
+	if compact:
+		var result := bool(match_row.get("played", false))
+		var badge := PanelContainer.new()
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		badge.add_theme_stylebox_override(
+			"panel", WeTokens.fill(WeTokens.ACCENT_SOFT if result else WeTokens.INSET, 6, 4)
+		)
+		if result:
+			_apply_semibold(score)
+		badge.add_child(score)
+		cols.add_child(badge)
+	else:
+		cols.add_child(score)
 
 	var away_side := HBoxContainer.new()
 	away_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	away_side.add_theme_constant_override("separation", 4)
-	away_side.add_child(_club_logo_rect(unit, away_id, LOGO_SIZE_CALENDAR))
-	away_side.add_child(_col_label(GameSession.club_name(unit, away_id, false), 0, WeTokens.TEXT, true))
+	away_side.add_child(_club_logo_rect(unit, away_id, logo_size))
+	var away_label := _col_label(GameSession.club_name(unit, away_id, false), 0, WeTokens.TEXT, true)
+	away_side.add_child(away_label)
 	cols.add_child(away_side)
+	if compact:
+		for name_label in [home_label, away_label]:
+			name_label.add_theme_font_size_override("font_size", 12)
+			name_label.mouse_filter = Control.MOUSE_FILTER_STOP
+			name_label.tooltip_text = name_label.text
+		row.tooltip_text = "%s — %s · %s" % [home_label.text, away_label.text, score.text]
 	return row
 
 
@@ -2029,12 +2123,9 @@ func _match_score_text(match_row: Dictionary) -> String:
 
 
 func _playoff_meta_text(playoff: Dictionary) -> String:
-	var meta_parts: PackedStringArray = PackedStringArray([
-		"%d команд" % int(playoff.get("teams", 0)),
-		PlayoffRules.format_label(str(playoff.get("format", ""))),
-	])
-	if str(playoff.get("format", "")) == PlayoffRules.FORMAT_BEST_OF:
-		meta_parts.append("до %d побед" % int(playoff.get("series_wins", 3)))
+	var format := str(playoff.get("format", ""))
+	var format_label := "Серия до %d побед" % int(playoff.get("series_wins", 3)) if format == PlayoffRules.FORMAT_BEST_OF else PlayoffRules.format_label(format)
+	var meta_parts := PackedStringArray(["%d команд" % int(playoff.get("teams", 0)), format_label])
 	meta_parts.append(PlayoffRules.seeding_label(str(playoff.get("seeding", ""))))
 	if bool(playoff.get("third_place", false)):
 		meta_parts.append("матч за 3-е")
@@ -2067,11 +2158,9 @@ func _build_playoff_view(unit: Dictionary) -> void:
 func _build_playoff_bracket(unit: Dictionary, playoff: Dictionary) -> PanelContainer:
 	var panel := _surface_panel()
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var root := VBoxContainer.new()
-	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_theme_constant_override("separation", 8)
-	panel.add_child(root)
+	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
+	panel.add_child(scroll)
 
 	var bracket = PlayoffBracketViewScript.new()
 	bracket.setup(
@@ -2082,7 +2171,7 @@ func _build_playoff_bracket(unit: Dictionary, playoff: Dictionary) -> PanelConta
 		func(card: Control, u: Dictionary, p: Dictionary, s: Dictionary) -> void:
 			_apply_playoff_card(card, u, p, s)
 	)
-	root.add_child(bracket)
+	scroll.add_child(bracket)
 	_playoff_bracket = bracket
 	return panel
 
@@ -2091,48 +2180,38 @@ func _playoff_series_card(
 	unit: Dictionary,
 	playoff: Dictionary,
 	series: Dictionary,
-	mirrored: bool = false
+	_mirrored: bool = false
 ) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.set_meta("mirrored", mirrored)
+	card.add_theme_stylebox_override("panel", WeTokens.fill(Color.TRANSPARENT, 0, 6, 6))
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var focus := WeTokens.focus_outline(WeTokens.RADIUS_MD)
+	card.draw.connect(func():
+		if card.has_focus():
+			card.draw_style_box(focus, Rect2(Vector2.ZERO, card.size))
+	)
+	card.focus_entered.connect(card.queue_redraw)
+	card.focus_exited.connect(card.queue_redraw)
 	card.gui_input.connect(func(event: InputEvent):
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var clicked: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+		if clicked or event.is_action_pressed("ui_accept"):
 			var selected: Dictionary = card.get_meta("detail_series", {})
 			if not selected.is_empty():
 				_show_series_results(card.get_meta("detail_unit", {}), selected)
 				card.accept_event()
 	)
-	var root := HBoxContainer.new()
-	root.add_theme_constant_override("separation", 8)
-	card.add_child(root)
-
-	var stripe := ColorRect.new()
-	stripe.custom_minimum_size = Vector2(4, 0)
-	stripe.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.set_meta("stripe", stripe)
-
 	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 4)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(box)
 
-	var home_row := _playoff_team_row_shell(mirrored)
-	var away_row := _playoff_team_row_shell(mirrored)
+	var home_row := _playoff_team_row_shell()
+	var away_row := _playoff_team_row_shell()
 	box.add_child(home_row)
 	box.add_child(away_row)
 	card.set_meta("home_row", home_row)
 	card.set_meta("away_row", away_row)
-
-	if mirrored:
-		root.add_child(box)
-		root.add_child(stripe)
-	else:
-		root.add_child(stripe)
-		root.add_child(box)
 
 	_apply_playoff_card(card, unit, playoff, series)
 	_ignore_series_children(card)
@@ -2148,10 +2227,13 @@ func _ignore_series_children(node: Control) -> void:
 
 func _show_series_results(unit: Dictionary, series: Dictionary) -> void:
 	_stop_simulation()
-	var dialog = load("res://scenes/game/season_history_dialog.tscn").instantiate()
+	var dialog := PlayoffSeriesDialog.new()
+	dialog.name = "PlayoffSeriesDialog"
 	add_child(dialog)
-	dialog.z_index = 120
-	dialog.show_series(unit, series, func(id, edge): return _club_logo_rect(unit, id, edge))
+	var stage := "Матч за 3-е место" if bool(series.get("is_third_place", false)) else PrizeRules.playoff_round_label(
+		int(series.get("round", 1)), _playoff_total_rounds(unit.get("playoff", {}))
+	)
+	dialog.show_series(unit, series, stage, func(id, edge): return _club_logo_rect(unit, id, edge))
 
 
 func _open_history_season(unit: Dictionary, season: int) -> void:
@@ -2170,40 +2252,41 @@ func _open_history_season(unit: Dictionary, season: int) -> void:
 		func(kind, u, data, offset, limit):
 			if kind == "table":
 				return _standings_card(u, int(data["index"]), str(data["title"]), {})
-			return _stats_board(u, data, offset, limit),
+			var ranked := UnitSeasonStatsScript.leaders(u, str(data["field"]), offset + limit)
+			return _stats_board(u, data, ranked, offset, limit),
 		func(id, edge): return _club_logo_rect(snapshot, id, edge))
 
 
-func _playoff_team_row_shell(mirrored: bool) -> HBoxContainer:
+func _playoff_team_row_shell() -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 4)
 
-	var logo_host := Control.new()
-	logo_host.custom_minimum_size = Vector2(24, 24)
-	logo_host.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	logo_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var logo_host := PanelContainer.new()
+	logo_host.custom_minimum_size = Vector2(28, 28)
+	var cell_bg := WeTokens.SURFACE_RAISED.lerp(Color.WHITE, 0.045)
+	logo_host.add_theme_stylebox_override("panel", WeTokens.fill(cell_bg, 8))
+
+	var name_panel := PanelContainer.new()
+	name_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var name := Label.new()
-	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if mirrored else HORIZONTAL_ALIGNMENT_LEFT
+	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name.clip_text = true
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.add_theme_font_size_override("font_size", 13)
+	name_panel.add_child(name)
 
 	var chip := PanelContainer.new()
 	var score := Label.new()
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	score.custom_minimum_size = Vector2(22, 0)
+	score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	score.custom_minimum_size = Vector2(32, 0)
 	score.add_theme_font_size_override("font_size", 13)
 	chip.add_child(score)
 
-	if mirrored:
-		row.add_child(chip)
-		row.add_child(name)
-		row.add_child(logo_host)
-	else:
-		row.add_child(logo_host)
-		row.add_child(name)
-		row.add_child(chip)
+	row.add_child(logo_host)
+	row.add_child(name_panel)
+	row.add_child(chip)
 
 	row.set_meta("logo_host", logo_host)
 	row.set_meta("name", name)
@@ -2229,47 +2312,13 @@ func _apply_playoff_card(
 ) -> void:
 	card.set_meta("detail_series", series)
 	card.set_meta("detail_unit", unit)
-	card.tooltip_text = "Нажмите, чтобы посмотреть матчи" if not series.is_empty() else ""
+	card.focus_mode = Control.FOCUS_NONE if series.is_empty() else Control.FOCUS_ALL
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not series.is_empty() else Control.CURSOR_ARROW
 	var complete := bool(series.get("complete", false))
 	var winner_id: int = int(series.get("winner_id", 0))
 	var current := not series.is_empty() \
 		and int(series.get("round", 0)) == int(playoff.get("current_round", 0)) \
 		and not complete
-	var is_final := not series.is_empty() \
-		and not bool(series.get("is_third_place", false)) \
-		and int(series.get("round", 0)) == _playoff_total_rounds(playoff)
-	var champion := is_final and complete and winner_id > 0
-
-	var border := Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.12)
-	var bg := Color(0.11, 0.15, 0.2, 0.94)
-	if champion:
-		border = Color(0.98, 0.82, 0.42, 0.7)
-		bg = Color(0.18, 0.15, 0.09, 0.96)
-	elif complete:
-		border = Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.42)
-		bg = Color(0.12, 0.18, 0.22, 0.96)
-	elif current:
-		border = Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.72)
-		bg = Color(0.14, 0.22, 0.26, 0.98)
-	elif series.is_empty():
-		bg = Color(0.12, 0.16, 0.2, 0.7)
-		border = Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.08)
-
-	var style := WeTokens.elevated(bg, border, WeTokens.RADIUS_MD, 8, 14.0 if (current or champion) else 8.0)
-	style.set_border_width_all(1 if not current and not champion else 2)
-	card.add_theme_stylebox_override("panel", style)
-
-	var stripe: ColorRect = card.get_meta("stripe")
-	if champion:
-		stripe.color = Color(0.98, 0.82, 0.42, 0.95)
-	elif complete:
-		stripe.color = Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.85)
-	elif current:
-		stripe.color = Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.7)
-	else:
-		stripe.color = Color(1, 1, 1, 0.08)
-
 	var format := PlayoffRules.normalize_format(playoff.get("format", PlayoffRules.FORMAT_DEFAULT))
 	_apply_playoff_team_row(
 		card.get_meta("home_row"), unit, series, true, format, winner_id, complete, current
@@ -2277,6 +2326,9 @@ func _apply_playoff_card(
 	_apply_playoff_team_row(
 		card.get_meta("away_row"), unit, series, false, format, winner_id, complete, current
 	)
+	card.tooltip_text = "" if series.is_empty() else "%s — %s" % [
+		card.get_meta("home_row").get_meta("name").text, card.get_meta("away_row").get_meta("name").text
+	]
 
 
 func _apply_playoff_team_row(
@@ -2292,11 +2344,14 @@ func _apply_playoff_team_row(
 	var club_id: int = int(series.get("home_id" if is_home else "away_id", 0))
 	var is_winner := complete and winner_id > 0 and winner_id == club_id
 	var is_loser := complete and winner_id > 0 and club_id > 0 and winner_id != club_id
-	row.modulate = Color(1, 1, 1, 0.42) if is_loser else Color.WHITE
-
 	var name: Label = row.get_meta("name")
+	var name_panel := name.get_parent() as PanelContainer
+	var name_bg := WeTokens.SURFACE_RAISED.lerp(Color.WHITE, 0.045)
+	if is_winner:
+		name_bg = name_bg.lerp(WeTokens.ACCENT, 0.14)
+	name_panel.add_theme_stylebox_override("panel", WeTokens.fill(name_bg, 8, 7))
 	if club_id < 1:
-		name.text = "TBD"
+		name.text = "—"
 		name.add_theme_color_override("font_color", WeTokens.TEXT_DIM)
 		name.remove_theme_font_override("font")
 	else:
@@ -2308,7 +2363,7 @@ func _apply_playoff_team_row(
 			name.add_theme_color_override("font_color", WeTokens.ACCENT)
 		else:
 			name.remove_theme_font_override("font")
-			name.add_theme_color_override("font_color", WeTokens.TEXT)
+			name.add_theme_color_override("font_color", WeTokens.TEXT_MUTED if is_loser else WeTokens.TEXT)
 
 	var score_text := "—"
 	if club_id > 0:
@@ -2323,11 +2378,11 @@ func _apply_playoff_team_row(
 	var score: Label = row.get_meta("score")
 	score.text = score_text
 	var chip: PanelContainer = row.get_meta("chip")
-	var bg := Color(1, 1, 1, 0.05)
+	var bg := WeTokens.SURFACE_RAISED.lerp(WeTokens.ACCENT, 0.09)
 	var fg := WeTokens.TEXT_MUTED
 	if is_winner:
-		bg = Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.22)
-		fg = WeTokens.ACCENT
+		bg = WeTokens.SURFACE_RAISED.lerp(WeTokens.ACCENT, 0.42)
+		fg = WeTokens.TEXT
 		var font := WeTokens.font_semibold()
 		if font != null:
 			score.add_theme_font_override("font", font)
@@ -2336,7 +2391,7 @@ func _apply_playoff_team_row(
 		if is_current and not is_loser and club_id > 0:
 			bg = Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.1)
 			fg = WeTokens.TEXT
-	chip.add_theme_stylebox_override("panel", WeTokens.fill(bg, 8, 8, 2))
+	chip.add_theme_stylebox_override("panel", WeTokens.fill(bg, 8))
 	score.add_theme_color_override("font_color", fg)
 
 	_set_playoff_logo(row.get_meta("logo_host"), unit, club_id)
@@ -2349,7 +2404,9 @@ func _set_playoff_logo(host: Control, unit: Dictionary, club_id: int) -> void:
 	for child in host.get_children():
 		host.remove_child(child)
 		child.queue_free()
-	var logo := _club_logo_rect(unit, club_id, 24)
+	var logo := _club_logo_rect(unit, club_id, 20)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	logo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(logo)
 
@@ -2366,87 +2423,125 @@ func _build_preview_view(unit: Dictionary) -> void:
 		return
 
 	_content.add_child(_dense_hint(
-		"Сезон %d, перед первым туром. Состав, репутация клуба и главный тренер." % GameSession.season_number
+		"Сезон %d · Предсезонный прогноз по составу, репутации и тренеру" % GameSession.season_number
 	))
-	var columns := HBoxContainer.new()
-	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	columns.add_theme_constant_override("separation", 10)
-	_content.add_child(columns)
-	for section in preview.get("sections", []):
-		if typeof(section) != TYPE_DICTIONARY:
+	var sections: Array = preview["sections"]
+	for divisions in [true, false]:
+		var boards := sections.filter(func(section):
+			return section is Dictionary and (str(section.get("id", "")) == "division") == divisions
+		)
+		if boards.is_empty():
 			continue
-		var block := _preview_section(unit, section)
-		block.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		block.size_flags_stretch_ratio = 1.0
-		columns.add_child(block)
+		var grid := GridContainer.new()
+		grid.columns = mini(boards.size(), 2)
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 12)
+		if divisions:
+			grid.resized.connect(func():
+				grid.columns = mini(boards.size(), 4 if grid.size.x >= 1400.0 else 2)
+			)
+		_content.add_child(grid)
+		for section in boards:
+			grid.add_child(_preview_section(unit, section))
 
 
 func _preview_section(unit: Dictionary, section: Dictionary) -> Control:
-	var note := str(section.get("note", "")).strip_edges()
 	var kind := str(section.get("kind", "table"))
+	var division := str(section.get("id", "")) == "division"
+	var accent := Color("#9bd6c3") if division else (Color("#c7b9ef") if kind != "table" else WeTokens.ACCENT)
+	var note := str(section.get("note", "")).strip_edges()
+	if kind == "table":
+		note = "По среднему месту за %d прогонов" % SeasonPreview.SIMS
+	elif kind == "playoff":
+		note = "Шанс титула учитывает выход в плей-офф"
 	var list := _report_card(str(section.get("title", "Превью")), note)
 	var panel := list.get_parent() as PanelContainer
-	list.add_child(_preview_header(kind))
+	var banner := list.get_child(0) as PanelContainer
+	banner.add_theme_stylebox_override(
+		"panel", WeTokens.fill(WeTokens.SURFACE.lerp(accent, 0.13), WeTokens.TABLE_ROW_RADIUS, 12, 8)
+	)
+	banner.get_child(0).add_theme_color_override("font_color", accent)
+	list.add_child(_preview_header(kind, accent))
 	var rows: Array = section.get("rows", [])
 	if rows.is_empty():
 		list.add_child(_hint_label("Некого оценивать"))
 		return panel
 	for i in rows.size():
 		var row: Dictionary = rows[i]
-		list.add_child(_preview_row(unit, row, kind, i % 2 == 1))
+		list.add_child(_preview_row(unit, row, kind, i % 2 == 1, accent))
 	return panel
 
 
-func _preview_header(kind: String) -> PanelContainer:
+func _preview_header(kind: String, accent: Color) -> PanelContainer:
 	var row := _report_row(true)
 	var cols: HBoxContainer = row.get_meta("columns")
+	cols.add_theme_constant_override("separation", 4)
 	cols.add_child(_standings_value("#", STANDINGS_PLACE_W, WeTokens.TEXT_DIM))
 	cols.add_child(_standings_logo_gap())
-	cols.add_child(_standings_value("Клуб", 0, WeTokens.TEXT_DIM, false, true))
-	if kind == "knockout":
-		var stage_title := _standings_value("Стадия", 78, WeTokens.TEXT_DIM)
-		stage_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		cols.add_child(stage_title)
-	if kind == "playoff" or kind == "qualify":
-		cols.add_child(_standings_value("Выход", 52, WeTokens.TEXT_DIM))
+	cols.add_child(_standings_value("Клуб", 0, WeTokens.TEXT_MUTED, false, true))
+	match kind:
+		"table":
+			cols.add_child(_preview_value("Ср. место", 64, WeTokens.TEXT_MUTED))
+		"knockout":
+			var stage_title := _standings_value("Стадия", 78, WeTokens.TEXT_MUTED)
+			stage_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			cols.add_child(stage_title)
+		"playoff", "qualify":
+			cols.add_child(_preview_value("Выход", 52, WeTokens.TEXT_MUTED))
 	if kind != "qualify":
-		cols.add_child(_standings_value("Титул", 52, WeTokens.ACCENT))
+		var caption := "1-е место" if kind == "table" else "Титул"
+		cols.add_child(_preview_value(caption, 64, accent))
 	return row
 
 
-func _preview_row(unit: Dictionary, row: Dictionary, kind: String, _zebra: bool) -> PanelContainer:
+func _preview_row(unit: Dictionary, row: Dictionary, kind: String, zebra: bool, accent: Color) -> PanelContainer:
 	var place := int(row.get("place", 0))
-	var panel := _report_row(false, place == 1)
+	var panel := _report_row(false, false, zebra)
+	if place == 1:
+		var style := panel.get_theme_stylebox("panel") as StyleBoxFlat
+		style.bg_color = style.bg_color.lerp(accent, 0.10)
 	var cols: HBoxContainer = panel.get_meta("columns")
+	cols.add_theme_constant_override("separation", 4)
 	var club_id := int(row.get("club_id", 0))
-	cols.add_child(_standings_value(str(place), STANDINGS_PLACE_W, _history_place_color(place), place == 1))
+	cols.add_child(_standings_value(str(place), STANDINGS_PLACE_W, accent if place == 1 else WeTokens.TEXT_MUTED, place == 1))
 	cols.add_child(_club_logo_rect(unit, club_id, STANDINGS_LOGO))
 	var link := _club_link(unit, club_id)
 	var stored := str(row.get("club_name", "")).strip_edges()
 	if not stored.is_empty() and link.text.begins_with("Клуб #"):
 		link.text = stored
 	link.tooltip_text = link.text
+	link.clip_text = true
+	link.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	cols.add_child(link)
-	if kind == "knockout":
-		var stage := _standings_value(str(row.get("stage", "—")), 78, WeTokens.TEXT)
-		stage.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		cols.add_child(stage)
-	if kind == "playoff" or kind == "qualify":
-		cols.add_child(_standings_value(_preview_chance_text(float(row.get("qualify_chance", 0.0))), 52, WeTokens.TEXT))
+	match kind:
+		"table":
+			var place_sum := int(row.get("place_sum", 0))
+			var average := "%.1f" % (float(place_sum) / SeasonPreview.SIMS) if place_sum > 0 else "—"
+			cols.add_child(_preview_value(average, 64, WeTokens.TEXT))
+		"knockout":
+			var stage := _standings_value(str(row.get("stage", "—")), 78, WeTokens.TEXT)
+			stage.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			cols.add_child(stage)
+		"playoff", "qualify":
+			cols.add_child(_preview_value(_preview_chance_text(float(row.get("qualify_chance", 0.0))), 52, WeTokens.TEXT))
 	if kind != "qualify":
-		var chance := float(row.get("title_chance", 0.0))
-		var metric := _points_badge(_preview_chance_text(chance))
-		metric.custom_minimum_size.x = 52
-		cols.add_child(metric)
+		cols.add_child(_preview_value(_preview_chance_text(float(row.get("title_chance", 0.0))), 64, accent, true))
 	return panel
 
 
+func _preview_value(text: String, width: int, color: Color, strong: bool = false) -> Label:
+	var label := _standings_value(text, width, color, strong)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	return label
+
+
 func _preview_chance_text(chance: float) -> String:
-	if chance < 0.5:
-		return "<1%"
-	if chance >= 10.0:
-		return "%d%%" % int(round(chance))
-	return "%.1f%%" % chance
+	var rounded := snappedf(chance, 0.01)
+	var whole := roundi(rounded)
+	if is_equal_approx(rounded, whole):
+		return "%d%%" % whole
+	return String.num(rounded, 2) + "%"
 
 
 func _build_history_view(unit: Dictionary) -> void:
@@ -2572,10 +2667,10 @@ func _history_card(title: String, playoff: bool) -> VBoxContainer:
 	panel.clip_contents = true
 	panel.add_theme_stylebox_override(
 		"panel",
-		WeTokens.panel(WeTokens.SURFACE, WeTokens.BORDER, 12, 1)
+		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, 12, 4)
 	)
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 0)
+	root.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	panel.add_child(root)
 	root.add_child(_history_band(title, playoff))
 	return root
@@ -2584,7 +2679,7 @@ func _history_card(title: String, playoff: bool) -> VBoxContainer:
 func _history_band(title: String, playoff: bool) -> PanelContainer:
 	var tint := Color(0.95, 0.74, 0.34, 0.16) if playoff else Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.14)
 	var band := PanelContainer.new()
-	band.add_theme_stylebox_override("panel", WeTokens.fill(tint, 0, 10, 6))
+	band.add_theme_stylebox_override("panel", WeTokens.fill(tint, WeTokens.TABLE_ROW_RADIUS, 10, 6))
 	var label := Label.new()
 	label.text = title
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2603,12 +2698,12 @@ func _history_medal_card(unit: Dictionary, title: String, rows: Array, playoff: 
 		return panel
 	root.add_child(_history_medal_header())
 	for i in rows.size():
-		root.add_child(_history_medal_row(unit, rows[i], i + 1, i == rows.size() - 1))
+		root.add_child(_history_medal_row(unit, rows[i], i + 1, i % 2 == 1))
 	return panel
 
 
 func _history_medal_header() -> PanelContainer:
-	var row := _history_line_panel(Color(0, 0, 0, 0.14), true)
+	var row := _standings_row_panel(WeTokens.table_header(8, 4))
 	var cols := _history_medal_line()
 	row.add_child(cols)
 	cols.add_child(_history_stat("#", 22, WeTokens.TEXT_DIM))
@@ -2627,8 +2722,8 @@ func _history_medal_heading(text: String, place: int, hint: String) -> Label:
 	return label
 
 
-func _history_medal_row(unit: Dictionary, row: Dictionary, rank: int, last: bool) -> PanelContainer:
-	var line := _history_line_panel(Color(0, 0, 0, 0), not last)
+func _history_medal_row(unit: Dictionary, row: Dictionary, rank: int, alternate: bool) -> PanelContainer:
+	var line := _standings_row_panel(WeTokens.table_row(alternate))
 	var cols := _history_medal_line()
 	line.add_child(cols)
 	cols.add_child(_history_stat(str(rank), 22, WeTokens.TEXT_MUTED, true))
@@ -2672,13 +2767,13 @@ func _history_season_card(
 			entry,
 			key,
 			slots,
-			i == entries.size() - 1
+			i % 2 == 1
 		))
 	return panel
 
 
 func _history_season_header(slots: int) -> PanelContainer:
-	var row := _history_line_panel(Color(0, 0, 0, 0.14), true)
+	var row := _standings_row_panel(WeTokens.table_header(8, 4))
 	var cols := _history_season_line_box()
 	row.add_child(cols)
 	cols.add_child(_history_stat("Сезон", 76, WeTokens.TEXT_DIM, false, false, HORIZONTAL_ALIGNMENT_LEFT))
@@ -2693,9 +2788,9 @@ func _history_season_line(
 	entry: Dictionary,
 	key: String,
 	slots: int,
-	last: bool
+	alternate: bool
 ) -> PanelContainer:
-	var row := _history_line_panel(Color(0, 0, 0, 0), not last)
+	var row := _standings_row_panel(WeTokens.table_row(alternate))
 	var cols := _history_season_line_box()
 	row.add_child(cols)
 	var season := _history_stat(
@@ -2768,18 +2863,6 @@ func _history_name_link(unit: Dictionary, row: Dictionary) -> Button:
 		link.text = stored_name
 	link.tooltip_text = link.text
 	return link
-
-
-func _history_line_panel(bg: Color, draw_line: bool) -> PanelContainer:
-	var row := PanelContainer.new()
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var box := WeTokens.fill(bg, 0, 8, 3)
-	if draw_line:
-		box.border_width_bottom = 1
-		box.border_color = Color(1, 1, 1, 0.06)
-		box.content_margin_bottom = 4
-	row.add_theme_stylebox_override("panel", box)
-	return row
 
 
 func _history_empty(text: String) -> MarginContainer:

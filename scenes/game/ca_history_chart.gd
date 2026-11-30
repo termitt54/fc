@@ -9,18 +9,6 @@ var points: Array = []
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
-	call_deferred("_fill_parent")
-
-
-func _fill_parent() -> void:
-	var parent := get_parent() as ScrollContainer
-	if parent == null:
-		return
-	if not parent.resized.is_connected(_fill_parent):
-		parent.resized.connect(_fill_parent)
-	var height := maxf(180.0, parent.size.y)
-	if not is_equal_approx(custom_minimum_size.y, height):
-		custom_minimum_size.y = height
 
 
 func set_points(rows: Array) -> void:
@@ -39,7 +27,7 @@ func _draw() -> void:
 	if value_font == null:
 		value_font = font
 
-	var plot := Rect2(34.0, 18.0, size.x - 46.0, size.y - 42.0)
+	var plot := Rect2(40, 28, size.x - 64, size.y - 56)
 	if plot.size.x < 8.0 or plot.size.y < 8.0:
 		return
 
@@ -59,14 +47,15 @@ func _draw() -> void:
 		hi = mini(100, lo + 8)
 	var span := float(hi - lo)
 
-	var grid := Color(1, 1, 1, 0.07)
-	for step in 3:
-		var gy := plot.position.y + plot.size.y * float(step) / 2.0
+	var grid := WeTokens.BORDER
+	for step in 4:
+		var fraction := float(step) / 3.0
+		var gy := plot.position.y + plot.size.y * fraction
 		draw_line(Vector2(plot.position.x, gy), Vector2(plot.end.x, gy), grid, 1.0)
-		var grid_ca := hi - int(round(span * float(step) / 2.0))
+		var grid_ca := hi - int(round(span * fraction))
 		_draw_label(
 			font, str(grid_ca),
-			Vector2(0.0, gy - 6.0), 28.0, 10, WeTokens.TEXT_DIM,
+			Vector2(0, gy - 7), 32, 11, WeTokens.TEXT_DIM,
 			HORIZONTAL_ALIGNMENT_RIGHT
 		)
 
@@ -84,34 +73,35 @@ func _draw() -> void:
 		for point in coords:
 			fill.append(point)
 		fill.append(Vector2(coords[coords.size() - 1].x, plot.end.y))
-		draw_colored_polygon(fill, Color(WeTokens.ACCENT.r, WeTokens.ACCENT.g, WeTokens.ACCENT.b, 0.14))
-		draw_polyline(coords, WeTokens.ACCENT, 2.0, true)
+		draw_colored_polygon(fill, Color(WeTokens.ACCENT, 0.08))
+		draw_polyline(coords, WeTokens.ACCENT_DIM, 2.0, true)
 
-	var label_step := 1
-	var gap := plot.size.x / float(maxi(points.size() - 1, 1))
-	while label_step < points.size() and gap * float(label_step) < 26.0:
-		label_step += 1
+	var latest := coords[coords.size() - 1]
+	draw_line(latest, Vector2(latest.x, plot.end.y), Color(WeTokens.ACCENT, 0.35), 1.0)
+	var label_x := -INF
 
 	for i in coords.size():
 		var point := coords[i]
-		var ca := int(_row(i).get("ca", 0))
-		var rising := i == 0 or ca >= int(_row(i - 1).get("ca", ca))
-		var dot := WeTokens.ACCENT if i == 0 else (WeTokens.SUCCESS if rising else WeTokens.DANGER)
-		draw_circle(point, 4.5, WeTokens.BG_DEEP)
-		draw_circle(point, 3.0, dot)
-		var show := i == 0 or i == coords.size() - 1 or i % label_step == 0
-		if not show:
+		var is_latest := i == coords.size() - 1
+		draw_circle(point, 5 if is_latest else 3, WeTokens.INSET, true, -1.0, true)
+		draw_circle(point, 3.5 if is_latest else 2, WeTokens.ACCENT, true, -1.0, true)
+		if not is_latest and (point.x - label_x < 40 or latest.x - point.x < 40):
 			continue
-		_draw_label(
-			value_font, str(ca),
-			Vector2(point.x - 16.0, point.y - 16.0), 32.0, 11, WeTokens.TEXT,
-			HORIZONTAL_ALIGNMENT_CENTER
-		)
+		label_x = point.x
+		if not is_latest:
+			_draw_label(font, str(int(_row(i).get("ca", 0))), Vector2(point.x - 20, point.y - 20),
+				40, 11, WeTokens.TEXT_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		_draw_label(
 			font, str(int(_row(i).get("season", 0))),
-			Vector2(point.x - 16.0, plot.end.y + 6.0), 32.0, 10, WeTokens.TEXT_DIM,
+			Vector2(point.x - 20, plot.end.y + 7), 40, 11,
+			WeTokens.TEXT if is_latest else WeTokens.TEXT_DIM,
 			HORIZONTAL_ALIGNMENT_CENTER
 		)
+
+	var badge := Rect2(latest.x - 18, latest.y - 26, 36, 20)
+	draw_style_box(WeTokens.panel(WeTokens.SURFACE_RAISED, WeTokens.BORDER, 8, 0), badge)
+	_draw_label(value_font, str(int(_row(points.size() - 1).get("ca", 0))),
+		badge.position + Vector2(0, 3), badge.size.x, 12, WeTokens.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _row(index: int) -> Dictionary:

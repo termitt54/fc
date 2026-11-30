@@ -155,12 +155,14 @@ static func substitute_apps(row: Dictionary) -> int:
 
 
 static func career_totals(player: Dictionary) -> Dictionary:
+	return sum_rows(career_of(player) + [season_of(player)])
+
+
+static func sum_rows(rows: Array) -> Dictionary:
 	var totals := blank(0, 0)
-	for row in career_of(player):
-		if typeof(row) != TYPE_DICTIONARY:
-			continue
-		_add_into(totals, row)
-	_add_into(totals, season_of(player))
+	for row in rows:
+		if row is Dictionary:
+			_add_into(totals, row)
 	return totals
 
 
@@ -209,24 +211,21 @@ static func minutes_in_season(player: Dictionary, season: int = 0) -> int:
 
 
 ## Copy timeline rows and fill missing transfer fees from the session log.
-## A fee is only shown when the player represented more than one club that season.
 static func with_transfer_fees(rows: Array, transfer_log: Array, player_id: int) -> Array:
-	var stints_in_season: Dictionary = {}
-	for entry in rows:
-		if typeof(entry) != TYPE_DICTIONARY:
-			continue
-		var season := int(entry.get("season", 0))
-		stints_in_season[season] = int(stints_in_season.get(season, 0)) + 1
 	var out: Array = []
+	var handled: Dictionary = {}
 	for entry in rows:
 		if typeof(entry) != TYPE_DICTIONARY:
 			continue
 		var row: Dictionary = (entry as Dictionary).duplicate()
 		var season := int(row.get("season", 0))
-		if not row.has(TRANSFER_FEE_KEY) and int(stints_in_season.get(season, 0)) > 1:
-			var fee: Variant = _inbound_fee(transfer_log, player_id, season, int(row.get("club_id", 0)))
+		var club_id := int(row.get("club_id", 0))
+		var key := Vector2i(season, club_id)
+		if not row.has(TRANSFER_FEE_KEY) and not handled.has(key):
+			var fee: Variant = _inbound_fee(transfer_log, player_id, season, club_id)
 			if fee != null:
 				row[TRANSFER_FEE_KEY] = int(fee)
+		handled[key] = true
 		out.append(row)
 	return out
 

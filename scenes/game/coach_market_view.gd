@@ -54,10 +54,10 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.clip_contents = true
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel", WeTokens.panel(WeTokens.SURFACE, WeTokens.BORDER, 12, 1))
+	panel.add_theme_stylebox_override("panel", WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, 12, 4))
 	add_child(panel)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 0)
+	body.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	panel.add_child(body)
 	_columns = VBoxContainer.new()
 	body.add_child(_columns)
@@ -66,7 +66,7 @@ func _ready() -> void:
 	body.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 0)
+	_list.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	scroll.add_child(_list)
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -148,12 +148,10 @@ func _label(text: String, font_size: int = 13, color: Color = WeTokens.TEXT) -> 
 	label.clip_text = true
 	return label
 
-func _line(host: Node, header: bool = false) -> HBoxContainer:
+func _line(host: Node, header: bool = false, alternate: bool = false) -> HBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := WeTokens.fill(Color(0, 0, 0, 0.13) if header else Color(0, 0, 0, 0), 0, 14, 10 if not header else 8)
-	style.border_width_bottom = 1
-	style.border_color = Color(1, 1, 1, 0.05)
+	var style := WeTokens.table_header(14, 8) if header else WeTokens.table_row(alternate, false, 6, 14)
 	panel.add_theme_stylebox_override("panel", style)
 	host.add_child(panel)
 	var row := HBoxContainer.new()
@@ -194,7 +192,7 @@ func _link(text: String, action: Callable) -> WeButton:
 	return button
 
 func _coach_row(data: Dictionary, coach: Dictionary, mode: int) -> void:
-	var row := _line(_list)
+	var row := _line(_list, false, _list.get_child_count() % 2 == 1)
 	var coach_id := int(coach.get("coach_id", coach.get("id", 0)))
 	var name := HBoxContainer.new()
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL

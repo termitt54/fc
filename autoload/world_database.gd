@@ -3,6 +3,7 @@ extends Node
 
 const WORLD_DB_DIR := "user://database"
 const WORLD_DB_PATH := "user://database/world.db"
+const WORLD_SEED := "res://database/world_seed.zip"
 
 ## Only the destructive database test may repoint these, and only at a scratch
 ## directory. Everything in the real world lives under WORLD_DB_DIR: countries,
@@ -77,6 +78,14 @@ func initialize() -> bool:
 	if not _ensure_database_directory():
 		_state = State.ERROR
 		return false
+
+	if db_path == WORLD_DB_PATH and not FileAccess.file_exists(db_path) and FileAccess.file_exists(WORLD_SEED):
+		var error := _install_world_seed()
+		if error != OK:
+			_last_error = "Не удалось установить базу мира (код %d)." % error
+			_state = State.ERROR
+			push_error("[WorldDatabase] %s" % _last_error)
+			return false
 
 	if not DatabaseManager.open_database(db_path):
 		_last_error = DatabaseManager.get_last_error()
@@ -211,6 +220,43 @@ func _ensure_database_directory() -> bool:
 		return false
 
 	return true
+
+
+func _install_world_seed() -> Error:
+	var archive := ZIPReader.new()
+	var error := archive.open(WORLD_SEED)
+	if error != OK:
+		return error
+
+	for folder in ["flags", "logos"]:
+		error = DirAccess.make_dir_recursive_absolute(WORLD_DB_DIR.path_join(folder))
+		if error != OK:
+			return error
+		for path in archive.get_files():
+			if path.get_base_dir() != folder:
+				continue
+			error = _write_seed_file(WORLD_DB_DIR.path_join(path), archive.read_file(path))
+			if error != OK:
+				return error
+
+	# Publish the database last so an interrupted copy can be retried on startup.
+	var temporary := WORLD_DB_PATH + ".tmp"
+	error = _write_seed_file(temporary, archive.read_file("world.db"))
+	if error != OK:
+		return error
+	return DirAccess.rename_absolute(temporary, WORLD_DB_PATH)
+
+
+func _write_seed_file(path: String, data: PackedByteArray) -> Error:
+	if data.is_empty():
+		return ERR_FILE_CORRUPT
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	if not file.store_buffer(data):
+		return file.get_error()
+	file.flush()
+	return file.get_error()
 
 
 func _validate_world_meta() -> bool:

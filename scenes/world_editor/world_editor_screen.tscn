@@ -36,7 +36,7 @@ theme_override_constants/margin_bottom = 24
 
 [node name="VBox" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 16
 
 [node name="Header" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
@@ -60,14 +60,14 @@ theme_override_constants/separation = 2
 
 [node name="Title" type="Label" parent="Margin/VBox/Header/Titles"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.96, 0.98, 0.98, 1)
+theme_override_colors/font_color = Color(0.91, 0.91, 0.91, 1)
 theme_override_font_sizes/font_size = 30
 text = "Редактор мира"
 
 [node name="WorldName" type="Label" parent="Margin/VBox/Header/Titles"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.82, 0.76, 0.9)
+theme_override_colors/font_color = Color(0.73, 0.73, 0.73, 1)
 theme_override_font_sizes/font_size = 14
 text = "Основной мир"
 

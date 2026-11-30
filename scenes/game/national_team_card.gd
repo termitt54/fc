@@ -193,7 +193,7 @@ func _build_squad() -> void:
 	_squad_list_host = VBoxContainer.new()
 	_squad_list_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_squad_list_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_squad_list_host.add_theme_constant_override("separation", 2)
+	_squad_list_host.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	_squad_host.add_child(_squad_list_host)
 	_build_squad_list()
 
@@ -222,41 +222,87 @@ func _build_squad_list() -> void:
 	_squad_list_host.add_child(_hint("Заявка зафиксирована · Сезон %d · Замены травмированных запрещены" % int(team.get("registered_season", 0))))
 	if squad.size() < NationalTeams.SQUAD_SIZE:
 		_squad_list_host.add_child(_hint("В мире недостаточно здоровых игроков этой национальности для полной заявки."))
-	var tree := Tree.new()
-	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tree.hide_root = true
-	tree.columns = 6
-	tree.column_titles_visible = true
-	var titles := ["Поз", "Игрок", "Клуб", "Возраст", "CA", "Статус"]
-	for i in titles.size():
-		tree.set_column_title(i, titles[i])
-		tree.set_column_expand(i, i in [1, 2, 5])
-		tree.set_column_custom_minimum_width(i, 55)
-	_squad_list_host.add_child(tree)
-	var root := tree.create_item()
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+
+	var heading := MarginContainer.new()
+	var scrollbar_width := scroll.get_v_scroll_bar().get_combined_minimum_size().x
+	heading.add_theme_constant_override("margin_right", roundi(scrollbar_width))
+	_squad_list_host.add_child(heading)
+
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel", WeTokens.table_header(8, 4))
+	header.add_child(_squad_line(["Поз", "Игрок", "Клуб", "Возраст", "CA", "Статус"], WeTokens.TEXT_MUTED))
+	heading.add_child(header)
+	_squad_list_host.add_child(scroll)
+
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
+	scroll.add_child(rows)
+
 	squad.sort_custom(func(a, b):
 		var pa := PlayerTypes.POSITIONS.find(str(a.get("position", "")))
 		var pb := PlayerTypes.POSITIONS.find(str(b.get("position", "")))
 		return pa < pb if pa != pb else int(a.get("current_ability", 0)) > int(b.get("current_ability", 0))
 	)
 	var clubs := GameSession._collect_session_clubs()
-	for player in squad:
-		var item := tree.create_item(root)
+	for index in squad.size():
+		var player: Dictionary = squad[index]
 		var pid := int(player["id"])
-		item.set_metadata(0, pid)
 		var withdrawn: bool = pid in team.get("withdrawn_ids", [])
 		var state: Dictionary = (team.get("discipline", {}) as Dictionary).get(pid, {})
 		var status := "Выбыл: травма" if withdrawn else "Травмирован" if PlayerCondition.is_injured(player) else "Дисквалификация" if int(state.get("suspension_matches", 0)) > 0 else "Готов"
 		var values := [str(player.get("position", "")), str(player.get("name", "")), str((clubs.get(int(player.get("club_id", 0)), {}) as Dictionary).get("name", "Свободный агент")), str(player.get("age", 0)), str(player.get("current_ability", 0)), status]
-		for i in values.size():
-			item.set_text(i, values[i])
-			item.set_custom_color(i, WeTokens.TEXT_DIM if withdrawn else WeTokens.TEXT)
-	tree.item_activated.connect(func():
-		var item := tree.get_selected()
-		if item != null:
-			player_requested.emit(int(item.get_metadata(0)))
-	)
+		var row := PanelContainer.new()
+		var alternate := index % 2 == 1
+		var normal := WeTokens.table_row(alternate)
+		var highlight := WeTokens.table_row(alternate, true)
+		row.focus_mode = Control.FOCUS_ALL
+		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		row.tooltip_text = "%s · %s · %s" % [values[1], values[2], status]
+		row.add_theme_stylebox_override("panel", normal)
+		row.add_child(_squad_line(values, WeTokens.TEXT_DIM if withdrawn else WeTokens.TEXT))
+		row.mouse_entered.connect(func(): row.add_theme_stylebox_override("panel", highlight))
+		row.mouse_exited.connect(func(): row.add_theme_stylebox_override("panel", highlight if row.has_focus() else normal))
+		row.focus_entered.connect(func(): row.add_theme_stylebox_override("panel", highlight))
+		row.focus_exited.connect(func(): row.add_theme_stylebox_override("panel", normal))
+		row.gui_input.connect(func(event: InputEvent):
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				row.grab_focus()
+				if event.double_click:
+					player_requested.emit(pid)
+				row.accept_event()
+			elif event.is_action_pressed("ui_accept"):
+				player_requested.emit(pid)
+				row.accept_event()
+		)
+		rows.add_child(row)
+
+
+func _squad_line(values: Array, color: Color) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 8)
+	var widths := [40, 68, 68, 52, 32, 76]
+	for i in values.size():
+		var label := Label.new()
+		label.text = values[i]
+		label.custom_minimum_size.x = widths[i]
+		label.clip_text = true
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.add_theme_font_size_override("font_size", 12)
+		label.add_theme_color_override("font_color", color)
+		if i in [1, 2, 5]:
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		elif i in [3, 4]:
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(label)
+	return line
 
 
 func _build_side() -> void:
@@ -289,7 +335,7 @@ func _build_clubs_card() -> PanelContainer:
 
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 3)
+	list.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 	scroll.add_child(list)
 
 	for i in clubs.size():
@@ -326,8 +372,7 @@ func _collect_country_clubs() -> Array:
 
 func _club_row(club_name: String, zebra: bool) -> PanelContainer:
 	var row := PanelContainer.new()
-	var bg := Color(1, 1, 1, 0.03) if zebra else Color(0, 0, 0, 0)
-	row.add_theme_stylebox_override("panel", WeTokens.fill(bg, 6, 8, 5))
+	row.add_theme_stylebox_override("panel", WeTokens.table_row(zebra))
 	var label := Label.new()
 	label.text = club_name
 	label.clip_text = true

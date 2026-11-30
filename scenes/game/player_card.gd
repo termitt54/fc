@@ -9,58 +9,50 @@ signal country_requested(country_id: int)
 
 const FLAG_SIZE := Vector2(22, 14)
 const CLUB_LOGO_SIZE := 18
-const CHIP_HEIGHT := 42
 const PERSONALITY_MAX := 20
 const ATTR_MAX := 20
 const CAREER_LOGO_SIZE := 18
 const CAREER_COL_SEASON := 36.0
+const CAREER_COL_TRANSFER := 16.0
 const CAREER_COL_APPS := 64.0
 const CAREER_COL_STAT := 42.0
-const CAREER_PILL_HEIGHT := 26.0
 const CAREER_COL_MIN := 56.0
 const CAREER_COL_RATING := 48.0
 const CaHistoryChartScript := preload("res://scenes/game/ca_history_chart.gd")
+const MEDAL_COLORS := [Color("#edc36a"), Color("#c4ced9"), Color("#ca9066")]
+const MEDAL_ICON := '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path fill="white" opacity=".65" d="M3 1h3l2 5 2-5h3l-3 6H6z"/><circle fill="white" cx="8" cy="10" r="4.5"/><circle fill="none" stroke="#555" cx="8" cy="10" r="2.6"/></svg>'
+const TRANSFER_ICON := '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M2 5h11m-3-3 3 3-3 3m4 3H3m3-3-3 3 3 3"/></svg>'
 
-@onready var _header_card: PanelContainer = %HeaderCard
 @onready var _pos_badge: PanelContainer = %PosBadge
 @onready var _pos_label: Label = %PosLabel
 @onready var _name_label: Label = %NameLabel
 @onready var _meta_host: HBoxContainer = %MetaHost
 @onready var _stars_host: Control = %StarsHost
-@onready var _stars_chip: PanelContainer = %StarsChip
-@onready var _ability_chip: PanelContainer = %AbilityChip
 @onready var _ability_label: Label = %AbilityLabel
 @onready var _close_button: WeButton = %CloseButton
-@onready var _facts_host: HBoxContainer = %FactsHost
+@onready var _facts_host: HFlowContainer = %FactsHost
 @onready var _body_host: Control = %BodyHost
 
 var _player_id: int = 0
 var _player: Dictionary = {}
 var _stars: ReputationStars
 var _title_font: Font
-var _chip_style: StyleBoxFlat
+var _career_tab := 0
+var _medal_icon: Texture2D
+var _transfer_icon: Texture2D
 
 
 func _ready() -> void:
-	_style_close_button()
 	_close_button.pressed.connect(close)
 	_title_font = WeTokens.font_semibold()
+	_medal_icon = _career_icon_texture(MEDAL_ICON)
+	_transfer_icon = _career_icon_texture(TRANSFER_ICON)
 	if _title_font != null:
-		_name_label.add_theme_font_override("font", _title_font)
 		_pos_label.add_theme_font_override("font", _title_font)
 	_stars = ReputationStars.new()
 	_stars.star_size = 15.0
 	_stars.star_gap = 2.0
 	_stars_host.add_child(_stars)
-	_header_card.add_theme_stylebox_override(
-		"panel",
-		WeTokens.panel(WeTokens.SURFACE_RAISED, WeTokens.BORDER, WeTokens.RADIUS_MD, 0)
-	)
-	_chip_style = WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_SM, 0)
-	_stars_chip.add_theme_stylebox_override("panel", _chip_style)
-	_ability_chip.add_theme_stylebox_override("panel", _chip_style)
-	_stars_chip.custom_minimum_size.y = CHIP_HEIGHT
-	_ability_chip.custom_minimum_size.y = CHIP_HEIGHT
 	_pos_badge.add_theme_stylebox_override(
 		"panel",
 		WeTokens.panel(WeTokens.ACCENT_SOFT, WeTokens.BORDER, WeTokens.RADIUS_MD, 0)
@@ -68,33 +60,8 @@ func _ready() -> void:
 	visible = false
 
 
-func _style_close_button() -> void:
-	_close_button.kind = WeButton.Kind.GHOST
-	_close_button.text = "✕"
-	_close_button.custom_minimum_size = Vector2(CHIP_HEIGHT, CHIP_HEIGHT)
-	_close_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_close_button.focus_mode = Control.FOCUS_NONE
-	_close_button.add_theme_font_size_override("font_size", 16)
-	_close_button.add_theme_color_override("font_color", WeTokens.TEXT_DIM)
-	_close_button.add_theme_color_override("font_hover_color", WeTokens.TEXT)
-	_close_button.add_theme_color_override("font_pressed_color", WeTokens.TEXT_MUTED)
-	var normal := WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_SM, 0)
-	normal.content_margin_left = 0
-	normal.content_margin_right = 0
-	normal.content_margin_top = 0
-	normal.content_margin_bottom = 0
-	var hover := WeTokens.panel(Color(1, 1, 1, 0.08), WeTokens.BORDER_STRONG, WeTokens.RADIUS_SM, 0)
-	hover.content_margin_left = 0
-	hover.content_margin_right = 0
-	hover.content_margin_top = 0
-	hover.content_margin_bottom = 0
-	_close_button.add_theme_stylebox_override("normal", normal)
-	_close_button.add_theme_stylebox_override("hover", hover)
-	_close_button.add_theme_stylebox_override("pressed", hover)
-	_close_button.add_theme_stylebox_override("focus", hover)
-
-
 func open_for(player_id: int) -> void:
+	_career_tab = 0
 	_player_id = player_id
 	_player = GameSession.get_player_profile(player_id)
 	if not _player.is_empty():
@@ -243,40 +210,28 @@ func _build_header_facts() -> void:
 
 
 func _fact_chip(caption: String, value: String, value_color: Color = WeTokens.TEXT) -> PanelContainer:
-	var chip := PanelContainer.new()
-	chip.custom_minimum_size = Vector2(0, CHIP_HEIGHT)
-	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	chip.add_theme_stylebox_override(
-		"panel",
-		_chip_style.duplicate() if _chip_style != null else WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_SM, 0)
-	)
-
-	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 8)
-	pad.add_theme_constant_override("margin_right", 8)
-	pad.add_theme_constant_override("margin_top", 4)
-	pad.add_theme_constant_override("margin_bottom", 4)
-	chip.add_child(pad)
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", WeTokens.fill(WeTokens.SURFACE, 8, 12, 8))
 
 	var box := VBoxContainer.new()
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 0)
-	pad.add_child(box)
+	box.add_theme_constant_override("separation", 2)
+	card.add_child(box)
 
 	var cap := Label.new()
 	cap.text = caption
-	cap.add_theme_color_override("font_color", WeTokens.TEXT_DIM)
-	cap.add_theme_font_size_override("font_size", 10)
+	cap.add_theme_color_override("font_color", WeTokens.TEXT_MUTED)
+	cap.add_theme_font_size_override("font_size", 11)
 	box.add_child(cap)
 
 	var val := Label.new()
 	val.text = value
 	val.add_theme_color_override("font_color", value_color)
-	val.add_theme_font_size_override("font_size", 12)
+	val.add_theme_font_size_override("font_size", 14)
 	if _title_font != null:
 		val.add_theme_font_override("font", _title_font)
 	box.add_child(val)
-	return chip
+	return card
 
 
 func _meta_text(text: String) -> Label:
@@ -410,68 +365,56 @@ func _make_logo(path: String, size: int) -> Control:
 
 
 func _build_body_grid() -> Control:
-	var root := VBoxContainer.new()
-	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_theme_constant_override("separation", 8)
+	var root := HBoxContainer.new()
+	root.add_theme_constant_override("separation", 12)
 
-	var top := HBoxContainer.new()
-	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	top.size_flags_stretch_ratio = 1.0
-	top.add_theme_constant_override("separation", 8)
-	root.add_child(top)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 1.15
+	left.add_theme_constant_override("separation", 12)
+	root.add_child(left)
 
-	var bottom := HBoxContainer.new()
-	bottom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bottom.size_flags_stretch_ratio = 1.0
-	bottom.add_theme_constant_override("separation", 8)
-	root.add_child(bottom)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 12)
+	root.add_child(right)
 
-	top.add_child(_quadrant_panel("Характеристики", _build_characteristics_content()))
-	top.add_child(_quadrant_panel("Карьера · Статистика", _build_statistics_content()))
-	bottom.add_child(_quadrant_panel("История развития", _build_development_content()))
-	bottom.add_child(_awards_quadrant())
+	var attributes := _profile_panel("Характеристики", _build_characteristics_content())
+	attributes.size_flags_stretch_ratio = 1.4
+	left.add_child(attributes)
+	var development := _profile_panel("История развития", _build_development_content(), false)
+	development.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(development)
+	right.add_child(_profile_panel("Карьера и статистика", _build_statistics_content()))
+	right.add_child(_awards_row())
 	return root
 
 
-func _awards_quadrant() -> Control:
-	var stack := VBoxContainer.new()
-	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stack.size_flags_stretch_ratio = 1.0
-	stack.add_theme_constant_override("separation", 8)
-
-	stack.add_child(_quadrant_panel(
-		"Трофеи",
-		_placeholder_body("Трофеи появятся позже")
-	))
-	stack.add_child(_quadrant_panel(
-		"Личные награды",
-		_placeholder_body("Личные награды появятся позже")
-	))
-	return stack
+func _awards_row() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.add_child(_profile_panel("Трофеи", _hint("Трофеи появятся позже"), false))
+	row.add_child(_profile_panel("Личные награды", _hint("Личные награды появятся позже"), false))
+	return row
 
 
-func _quadrant_panel(title: String, content: Control) -> PanelContainer:
+func _profile_panel(title: String, content: Control, scrollable: bool = true) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card.size_flags_stretch_ratio = 1.0
-	card.custom_minimum_size = Vector2(0, 0)
-	card.add_theme_stylebox_override(
-		"panel",
-		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_MD, 10)
-	)
+	card.theme_type_variation = &"ProfilePanel"
+	if scrollable:
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 8)
 	card.add_child(box)
 
 	box.add_child(_block_heading(title))
+	if not scrollable:
+		box.add_child(content)
+		return card
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -485,43 +428,84 @@ func _quadrant_panel(title: String, content: Control) -> PanelContainer:
 	return card
 
 
-func _placeholder_body(text: String) -> Control:
-	var wrap := CenterContainer.new()
-	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var label := _hint(text)
-	label.custom_minimum_size = Vector2(160, 40)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	wrap.add_child(label)
-	return wrap
-
-
 func _build_statistics_content() -> Control:
 	var root := VBoxContainer.new()
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_theme_constant_override("separation", 8)
 
-	var totals: Dictionary = PlayerStats.career_totals(_player)
-	var rows: Array = PlayerStats.with_transfer_fees(
+	var club_totals := PlayerStats.career_totals(_player)
+	var club_rows := PlayerStats.with_transfer_fees(
 		PlayerStats.timeline(_player),
 		GameSession.get_player_transfers(_player_id),
 		_player_id
 	)
-	if int(totals.get("matches", 0)) < 1 and rows.is_empty() and (_player.get("national_stats", []) as Array).is_empty():
-		root.add_child(_hint("Матчей ещё не было"))
-		return root
+	var national_rows: Array = (_player.get("national_stats", []) as Array).duplicate()
+	national_rows.reverse()
+	var national_totals := PlayerStats.sum_rows(national_rows)
+	root.add_child(_block_heading("За всю карьеру"))
+	root.add_child(_career_summary(PlayerStats.sum_rows([club_totals, national_totals])))
 
-	root.add_child(_career_summary(totals))
-	root.add_child(_career_history(rows))
-	var national_rows: Array = _player.get("national_stats", []).duplicate()
-	if not national_rows.is_empty():
-		var heading := Label.new()
-		heading.text = "Национальная сборная · Статистика по сезонам"
-		root.add_child(heading)
-		national_rows.reverse()
-		root.add_child(_career_history(national_rows))
+	var tabs := WeTabBar.new()
+	tabs.compact = true
+	root.add_child(tabs)
+	tabs.set_tabs(PackedStringArray(["Клуб", "Сборная"]))
+	tabs.select(_career_tab, false)
+
+	var medals := _career_medals(club_rows + national_rows)
+	var clubs := _career_section(club_totals, club_rows, medals, false)
+	var national := _career_section(national_totals, national_rows, medals, true)
+	root.add_child(clubs)
+	root.add_child(national)
+	clubs.visible = _career_tab == 0
+	national.visible = _career_tab == 1
+	tabs.tab_selected.connect(func(index: int) -> void:
+		_career_tab = index
+		clubs.visible = index == 0
+		national.visible = index == 1
+	)
 	return root
+
+
+func _career_section(totals: Dictionary, rows: Array, medals: Dictionary, national: bool) -> VBoxContainer:
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override("separation", 6)
+	section.add_child(_block_heading("Всего за сборную" if national else "Всего за клубы"))
+	section.add_child(_career_summary(totals))
+	section.add_child(_career_history(rows, medals, national))
+	return section
+
+
+func _career_medals(rows: Array) -> Dictionary:
+	# History stores team results and the player's season stints separately.
+	var medals: Dictionary = {}
+	for row in rows:
+		if row is Dictionary:
+			medals[Vector2i(int(row.get("season", 0)), int(row.get("club_id", 0)))] = []
+	for unit in GameSession.units:
+		var title := str(unit.get("label", unit.get("name", "Турнир")))
+		var cup := CupCompetition.enabled(unit)
+		for result in unit.get("winners", []):
+			var season := int(result.get("season", 0))
+			var playoff: Array = result.get("playoff", [])
+			var regular: Array = result.get("regular", [])
+			var playoff_title := title if cup else "%s · Плей-офф" % title
+			var regular_title := title if playoff.is_empty() else "%s · Регулярный сезон" % title
+			for standings in [[playoff, playoff_title], [regular, regular_title]]:
+				for placing in standings[0]:
+					_add_career_medal(medals, season, placing, standings[1])
+			if playoff.is_empty() and regular.is_empty():
+				_add_career_medal(medals, season, result, title)
+	return medals
+
+
+func _add_career_medal(medals: Dictionary, season: int, placing: Dictionary, title: String) -> void:
+	var place := int(placing.get("place", 1))
+	if place < 1 or place > MEDAL_COLORS.size():
+		return
+	var key := Vector2i(season, int(placing.get("club_id", 0)))
+	if medals.has(key):
+		var caption := "Победитель" if place == 1 else "%d-е место" % place
+		medals[key].append({"place": place, "tooltip": "%s · %s" % [title, caption]})
 
 
 func _career_summary(totals: Dictionary) -> Control:
@@ -564,16 +548,16 @@ func _career_summary(totals: Dictionary) -> Control:
 	return flow
 
 
-func _career_history(rows: Array) -> Control:
+func _career_history(rows: Array, medals: Dictionary, national: bool) -> Control:
 	var wrap := VBoxContainer.new()
 	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wrap.add_theme_constant_override("separation", 4)
+	wrap.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
 
 	if rows.is_empty():
 		wrap.add_child(_hint("Нет матчей"))
 		return wrap
 
-	wrap.add_child(_career_header_row())
+	wrap.add_child(_career_header_row(national))
 	var previous_season := -1
 	for i in rows.size():
 		var entry: Variant = rows[i]
@@ -581,18 +565,24 @@ func _career_history(rows: Array) -> Control:
 			continue
 		var row: Dictionary = entry
 		var season := int(row.get("season", 0))
-		wrap.add_child(_career_data_row(row, season != previous_season, i == 0, i % 2 == 1))
+		var awards: Array = medals.get(Vector2i(season, int(row.get("club_id", 0))), [])
+		wrap.add_child(_career_data_row(row, season != previous_season, i == 0, i % 2 == 1, awards, national))
 		previous_season = season
 	return wrap
 
 
-func _career_header_row() -> Control:
+func _career_header_row(national: bool) -> Control:
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel", WeTokens.table_header(8, 4))
 	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 6)
+	header.add_child(cols)
+	cols.add_theme_constant_override("separation", 8)
 	cols.add_child(_career_header_label("С", CAREER_COL_SEASON, "Сезон"))
-	var club := _career_header_label("Клуб", 0, "")
+	var club := _career_header_label("Сборная" if national else "Клуб", 0, "")
 	club.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(club)
+	if not national:
+		cols.add_child(_career_header_label("", CAREER_COL_TRANSFER, ""))
 	cols.add_child(_career_header_label("И", CAREER_COL_APPS, "Старты (выходы на замену)"))
 	if _is_keeper():
 		cols.add_child(_career_header_label("СМ", CAREER_COL_STAT, "Сухие матчи"))
@@ -603,52 +593,57 @@ func _career_header_row() -> Control:
 		cols.add_child(_career_header_label("П", CAREER_COL_STAT, "Передачи"))
 	cols.add_child(_career_header_label("Мин", CAREER_COL_MIN, "Минуты"))
 	cols.add_child(_career_header_label("Оц", CAREER_COL_RATING, "Средняя оценка"))
-	return cols
+	return header
 
 
-func _career_data_row(entry: Dictionary, show_season: bool, featured: bool, zebra: bool) -> PanelContainer:
+func _career_data_row(
+	entry: Dictionary, show_season: bool, featured: bool, zebra: bool, medals: Array, national: bool
+) -> PanelContainer:
 	var row := PanelContainer.new()
 	row.add_theme_stylebox_override("panel", _career_row_style(zebra, featured))
 	var cols := HBoxContainer.new()
 	cols.alignment = BoxContainer.ALIGNMENT_CENTER
-	cols.add_theme_constant_override("separation", 6)
+	cols.add_theme_constant_override("separation", 8)
 	row.add_child(cols)
 
 	var season := int(entry.get("season", 0))
 	var season_text := str(season) if show_season and season > 0 else ""
-	cols.add_child(_career_value_badge(season_text, CAREER_COL_SEASON, "Сезон", show_season))
-	cols.add_child(_career_club_cell(entry))
-	cols.add_child(_career_value_badge(
+	cols.add_child(_career_value_label(season_text, CAREER_COL_SEASON, "Сезон"))
+	cols.add_child(_career_club_cell(entry, medals))
+	if not national:
+		var fee := int(entry.get(PlayerStats.TRANSFER_FEE_KEY, 0))
+		if fee > 0:
+			cols.add_child(_career_marker(_transfer_icon, WeTokens.ACCENT, "Стоимость перехода · %s" % _format_money(fee)))
+		else:
+			cols.add_child(_career_header_label("", CAREER_COL_TRANSFER, ""))
+	cols.add_child(_career_value_label(
 		_apps_text(int(entry.get("starts", 0)), PlayerStats.substitute_apps(entry)),
 		CAREER_COL_APPS,
 		"Старты (выходы на замену)",
-		true
 	))
 	if _is_keeper():
-		cols.add_child(_career_value_badge(str(int(entry.get("clean_sheets", 0))), CAREER_COL_STAT, "Сухие матчи", int(entry.get("clean_sheets", 0)) > 0))
-		cols.add_child(_career_value_badge(str(int(entry.get("saves", 0))), CAREER_COL_STAT, "Сейвы", false))
-		cols.add_child(_career_value_badge(str(int(entry.get("conceded", 0))), CAREER_COL_STAT, "Пропущено", false))
+		cols.add_child(_career_value_label(str(int(entry.get("clean_sheets", 0))), CAREER_COL_STAT, "Сухие матчи"))
+		cols.add_child(_career_value_label(str(int(entry.get("saves", 0))), CAREER_COL_STAT, "Сейвы"))
+		cols.add_child(_career_value_label(str(int(entry.get("conceded", 0))), CAREER_COL_STAT, "Пропущено"))
 	else:
-		cols.add_child(_career_value_badge(str(int(entry.get("goals", 0))), CAREER_COL_STAT, "Голы", int(entry.get("goals", 0)) > 0))
-		cols.add_child(_career_value_badge(str(int(entry.get("assists", 0))), CAREER_COL_STAT, "Передачи", int(entry.get("assists", 0)) > 0))
-	cols.add_child(_career_value_badge(
+		cols.add_child(_career_value_label(str(int(entry.get("goals", 0))), CAREER_COL_STAT, "Голы"))
+		cols.add_child(_career_value_label(str(int(entry.get("assists", 0))), CAREER_COL_STAT, "Передачи"))
+	cols.add_child(_career_value_label(
 		_format_count(int(entry.get("minutes", 0))),
 		CAREER_COL_MIN,
 		"Минуты",
-		false
 	))
 	var rating := PlayerStats.average_rating(entry)
-	cols.add_child(_career_value_badge(
+	cols.add_child(_career_value_label(
 		"%.2f" % rating if rating > 0.0 else "—",
 		CAREER_COL_RATING,
 		"Средняя оценка",
-		true,
 		WeTokens.ACCENT
 	))
 	return row
 
 
-func _career_club_cell(entry: Dictionary) -> Control:
+func _career_club_cell(entry: Dictionary, medals: Array) -> Control:
 	var club_id := int(entry.get("club_id", 0))
 	var club := _resolve_club(club_id)
 	var club_name := _club_full_name(club_id)
@@ -663,11 +658,11 @@ func _career_club_cell(entry: Dictionary) -> Control:
 		club_id,
 		club_name,
 		str(club.get("logo_path", "")),
-		int(entry.get(PlayerStats.TRANSFER_FEE_KEY, -1)) if entry.has(PlayerStats.TRANSFER_FEE_KEY) else -1
+		medals
 	)
 
 
-func _career_club_link(club_id: int, club_name: String, logo_path: String, fee: int = -1) -> Control:
+func _career_club_link(club_id: int, club_name: String, logo_path: String, medals: Array) -> Control:
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -688,15 +683,18 @@ func _career_club_link(club_id: int, club_name: String, logo_path: String, fee: 
 		label.add_theme_font_override("font", _title_font)
 	row.add_child(label)
 
-	if fee >= 0:
-		row.add_child(_transfer_fee_badge(fee))
+	for medal in medals:
+		row.add_child(_career_marker(_medal_icon, MEDAL_COLORS[int(medal["place"]) - 1], str(medal["tooltip"])))
 
 	if club_id > 0:
 		row.gui_input.connect(func(event: InputEvent) -> void:
 			if event is InputEventMouseButton:
 				var mb := event as InputEventMouseButton
 				if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-					club_requested.emit(club_id)
+					if NationalTeams.is_team(club_id):
+						country_requested.emit(club_id - NationalTeams.TEAM_ID_BASE)
+					else:
+						club_requested.emit(club_id)
 		)
 		row.mouse_entered.connect(func() -> void:
 			label.add_theme_color_override("font_color", WeTokens.ACCENT)
@@ -707,15 +705,19 @@ func _career_club_link(club_id: int, club_name: String, logo_path: String, fee: 
 	return row
 
 
-func _transfer_fee_badge(fee: int) -> Control:
-	var paid := fee > 0
-	return _career_value_badge(
-		_format_money_short(fee) if paid else "бесплатно",
-		0.0,
-		"Стоимость перехода",
-		true,
-		WeTokens.ACCENT if paid else WeTokens.SUCCESS
-	)
+func _career_icon_texture(svg: String) -> Texture2D:
+	var image := Image.new()
+	image.load_svg_from_string(svg, 2.0)
+	return ImageTexture.create_from_image(image)
+
+
+func _career_marker(icon: Texture2D, color: Color, tip: String) -> TextureRect:
+	var marker := WeTokens.make_tex_rect(icon, Vector2(CAREER_COL_TRANSFER, 16))
+	marker.modulate = color
+	marker.mouse_filter = Control.MOUSE_FILTER_STOP
+	marker.tooltip_text = tip
+	marker.accessibility_name = tip
+	return marker
 
 
 func _career_stat_badge(
@@ -726,9 +728,8 @@ func _career_stat_badge(
 	value_color: Color = WeTokens.TEXT
 ) -> PanelContainer:
 	var chip := PanelContainer.new()
-	chip.custom_minimum_size.y = CAREER_PILL_HEIGHT
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	chip.add_theme_stylebox_override("panel", _career_chip_style(accent))
+	chip.add_theme_stylebox_override("panel", WeTokens.fill(WeTokens.SURFACE, 6, 8, 4))
 	if not tip.is_empty():
 		chip.tooltip_text = tip
 
@@ -753,35 +754,23 @@ func _career_stat_badge(
 	return chip
 
 
-func _career_value_badge(
+func _career_value_label(
 	text: String,
 	width: float,
 	tip: String,
-	accent: bool,
 	color: Color = WeTokens.TEXT
-) -> PanelContainer:
-	var chip := PanelContainer.new()
-	chip.custom_minimum_size = Vector2(width, CAREER_PILL_HEIGHT)
-	chip.size_flags_horizontal = Control.SIZE_SHRINK_END
-	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	chip.add_theme_stylebox_override("panel", _career_chip_style(accent and not text.is_empty()))
-	if not tip.is_empty():
-		chip.tooltip_text = tip
-		chip.mouse_filter = Control.MOUSE_FILTER_STOP
-
+) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_color_override("font_color", color if not text.is_empty() else Color(0, 0, 0, 0))
+	label.custom_minimum_size.x = width
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	label.add_theme_color_override("font_color", color)
 	label.add_theme_font_size_override("font_size", 12)
-	if _title_font != null:
-		label.add_theme_font_override("font", _title_font)
-	chip.add_child(label)
-	if text.is_empty():
-		chip.modulate = Color(1, 1, 1, 0.0)
-		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return chip
+	if not text.is_empty():
+		label.tooltip_text = tip
+		label.mouse_filter = Control.MOUSE_FILTER_STOP
+	return label
 
 
 func _career_header_label(text: String, width: float, tip: String) -> Label:
@@ -790,7 +779,7 @@ func _career_header_label(text: String, width: float, tip: String) -> Label:
 	if width > 0.0:
 		label.custom_minimum_size.x = width
 		label.size_flags_horizontal = Control.SIZE_SHRINK_END
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label.add_theme_color_override("font_color", WeTokens.TEXT_MUTED)
 	label.add_theme_font_size_override("font_size", 11)
 	if _title_font != null:
@@ -801,30 +790,10 @@ func _career_header_label(text: String, width: float, tip: String) -> Label:
 	return label
 
 
-func _career_chip_style(accent: bool) -> StyleBoxFlat:
-	var box := WeTokens.panel(
-		WeTokens.ACCENT_SOFT_STRONG if accent else WeTokens.SURFACE_RAISED,
-		WeTokens.BORDER_FOCUS if accent else WeTokens.BORDER_STRONG,
-		8,
-		0
-	)
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	box.content_margin_top = 3
-	box.content_margin_bottom = 3
-	return box
-
-
 func _career_row_style(zebra: bool, featured: bool) -> StyleBoxFlat:
-	var bg := Color(1, 1, 1, 0.06) if zebra else Color(1, 1, 1, 0.025)
-	var box := WeTokens.fill(bg, WeTokens.RADIUS_SM, 8, 6)
-	box.set_border_width_all(0)
-	box.border_width_left = 3
-	box.border_color = WeTokens.ACCENT if featured else Color(0.55, 0.72, 0.78, 0.28)
-	box.content_margin_left = 10
-	box.content_margin_right = 8
-	box.content_margin_top = 6
-	box.content_margin_bottom = 6
+	var box := WeTokens.table_row(zebra)
+	if featured:
+		box.bg_color = box.bg_color.lerp(WeTokens.ACCENT, 0.10)
 	return box
 
 
@@ -892,11 +861,9 @@ func _character_chip(code: String, note: String) -> Control:
 	var chip := PanelContainer.new()
 	chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chip.tooltip_text = effect_text
-	var border := WeTokens.ACCENT
-	border.a = 0.35
 	chip.add_theme_stylebox_override(
 		"panel",
-		WeTokens.panel(WeTokens.SURFACE_RAISED, border, WeTokens.RADIUS_SM, 8)
+		WeTokens.fill(WeTokens.SURFACE, 8, 8, 8)
 	)
 
 	var box := VBoxContainer.new()
@@ -947,7 +914,6 @@ func _build_development_content() -> Control:
 	var chart := CaHistoryChartScript.new()
 	chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chart.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	chart.custom_minimum_size = Vector2(0, 200)
 	chart.set_points(_development_points())
 	return chart
 
@@ -1044,23 +1010,18 @@ func _attribute_group_panel(
 	reserve_delta: bool,
 	wide: bool
 ) -> Control:
-	var tint := _group_tint(group)
-	var border := tint
-	border.a = 0.42
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var style := WeTokens.panel(Color(1, 1, 1, 0.04), border, WeTokens.RADIUS_SM, 10)
-	style.border_width_left = 3
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", WeTokens.fill(WeTokens.SURFACE, 8, 8, 8))
 
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 4)
 	panel.add_child(col)
 
 	var title := Label.new()
 	title.text = PlayerTypes.attr_group_label(group)
-	title.add_theme_color_override("font_color", tint)
+	title.add_theme_color_override("font_color", WeTokens.TEXT_MUTED)
 	title.add_theme_font_size_override("font_size", 12)
 	if _title_font != null:
 		title.add_theme_font_override("font", _title_font)
@@ -1078,7 +1039,7 @@ func _attribute_group_panel(
 
 	var side_by_side := wide and shown.size() > 1 and shown.size() <= 3
 	var list: BoxContainer = HBoxContainer.new() if side_by_side else VBoxContainer.new()
-	list.add_theme_constant_override("separation", 18 if side_by_side else 5)
+	list.add_theme_constant_override("separation", 12 if side_by_side else 2)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(list)
 	var index := 0
@@ -1195,48 +1156,18 @@ func _attribute_tooltip(label_text: String, level: int, delta: int) -> String:
 	return text
 
 
-func _group_tint(group: String) -> Color:
-	match group:
-		PlayerTypes.ATTR_GROUP_PHYSICAL:
-			return Color(0.56, 0.78, 0.98, 1.0)
-		PlayerTypes.ATTR_GROUP_SET_PIECES:
-			return Color(0.95, 0.78, 0.46, 1.0)
-		PlayerTypes.ATTR_GROUP_GOALKEEPING:
-			return Color(0.64, 0.9, 0.8, 1.0)
-		_:
-			return WeTokens.ACCENT
-
-
 func _block_heading(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
+	label.theme_type_variation = &"ProfileHeading"
 	label.clip_text = true
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	label.add_theme_color_override("font_color", WeTokens.TEXT_MUTED)
-	label.add_theme_font_size_override("font_size", 12)
-	if _title_font != null:
-		label.add_theme_font_override("font", _title_font)
 	return label
-
-
-func _section_card(pad: int = 10, expand: bool = true) -> PanelContainer:
-	var card := PanelContainer.new()
-	if expand:
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	else:
-		card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	card.add_theme_stylebox_override(
-		"panel",
-		WeTokens.panel(WeTokens.INSET, WeTokens.BORDER, WeTokens.RADIUS_MD, pad)
-	)
-	return card
 
 
 func _attr_color(value: int) -> Color:
 	if value >= 16:
 		return WeTokens.ACCENT
-	if value >= 13:
-		return Color(0.55, 0.9, 0.72, 1.0)
 	if value >= 10:
 		return WeTokens.TEXT
 	if value >= 7:
@@ -1279,22 +1210,6 @@ func _format_money(amount: int) -> String:
 	if amount < 0:
 		return "-%s €" % text
 	return "%s €" % text
-
-
-func _format_money_short(amount: int) -> String:
-	var sign := "-" if amount < 0 else ""
-	var value := absi(amount)
-	if value >= 1_000_000:
-		var millions := float(value) / 1_000_000.0
-		if is_equal_approx(millions, round(millions)):
-			return "%s%dM €" % [sign, int(round(millions))]
-		return "%s%.1fM €" % [sign, millions]
-	if value >= 1000:
-		var thousands := float(value) / 1000.0
-		if is_equal_approx(thousands, round(thousands)):
-			return "%s%dK €" % [sign, int(round(thousands))]
-		return "%s%.1fK €" % [sign, thousands]
-	return "%s%d €" % [sign, value]
 
 
 func _format_count(amount: int) -> String:
@@ -1341,7 +1256,7 @@ class AttributeMeter extends Control:
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(72, 10)
+		custom_minimum_size = Vector2(48, 8)
 		_fill_box = WeTokens.fill(Color.WHITE, 4)
 		_track_box = WeTokens.fill(Color(1, 1, 1, 0.08), 4)
 
@@ -1349,9 +1264,6 @@ class AttributeMeter extends Control:
 	func set_level(value: int, color: Color) -> void:
 		level = clampi(value, 0, SEGMENTS)
 		_fill_box.bg_color = color
-		var track := color
-		track.a = 0.16
-		_track_box.bg_color = track
 		queue_redraw()
 
 
