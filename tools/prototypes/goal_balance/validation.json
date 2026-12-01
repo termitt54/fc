@@ -1,0 +1,101 @@
+{
+  "source_season": 24,
+  "evaluated_season": 25,
+  "independent_runs": 2,
+  "control": {
+    "matches": 10515,
+    "goals": 44622,
+    "goals_per_match": 4.243651925820257,
+    "saves": 10.710175939134569,
+    "shots": 18.579648121730862,
+    "heavy": 0.050784593437945794,
+    "draw": 0.18345221112696147,
+    "zero": 0.01359961959106039,
+    "condition": 90.68757727056585,
+    "injury": 0.18754160722776986,
+    "subs": 4.7498811222063715,
+    "seconds_per_season": 69.883,
+    "goal_share": {
+      "ST": 0.6510689794271883,
+      "CM": 0.21518533458831968,
+      "CB": 0.13374568598449194,
+      "GK": 0.0
+    },
+    "club_seasons": 328,
+    "scorer_median": {
+      "top1": 0.26993865030674846,
+      "top2": 0.46959320641008084,
+      "top3": 0.6129726890756303,
+      "scorers": 13.0
+    }
+  },
+  "candidate": {
+    "matches": 10501,
+    "goals": 44514,
+    "goals_per_match": 4.239024854775735,
+    "saves": 11.203456813636796,
+    "shots": 21.08651556994572,
+    "heavy": 0.04685268069707647,
+    "draw": 0.18179221026568898,
+    "zero": 0.014189124845252834,
+    "condition": 90.66930530425674,
+    "injury": 0.19126749833349205,
+    "subs": 4.786306066088944,
+    "seconds_per_season": 70.28049999999999,
+    "goal_share": {
+      "ST": 0.5350226894909467,
+      "CM": 0.2661859190367076,
+      "CB": 0.19879139147234579,
+      "GK": 0.0
+    },
+    "club_seasons": 328,
+    "scorer_median": {
+      "top1": 0.22557928214447978,
+      "top2": 0.39652590595986825,
+      "top3": 0.5371135598408325,
+      "scorers": 13.0
+    }
+  },
+  "common_close": {
+    "control": {
+      "matches": 5749,
+      "heavy_count": 203,
+      "heavy": 0.035310488780657505
+    },
+    "candidate": {
+      "matches": 5749,
+      "heavy_count": 217,
+      "heavy": 0.03774569490346147
+    }
+  },
+  "strength_check": {
+    "strength-control": {
+      "matches": 576,
+      "strong_shots": 32.498263888888886,
+      "weak_shots": 8.895833333333334,
+      "strong_win_rate": 0.96875
+    },
+    "strength-final": {
+      "matches": 576,
+      "strong_shots": 30.84201388888889,
+      "weak_shots": 12.612847222222221,
+      "strong_win_rate": 0.9635416666666666
+    }
+  },
+  "goal_change_pct": -0.10903512176313468,
+  "full_season_time_change_pct": 0.5688078645736283,
+  "validation": {
+    "same_initial_roster_and_rng_per_pair": true,
+    "same_regular_calendar": true,
+    "player_goal_sums_checked_every_match": true,
+    "shots_on_target_equals_goals_plus_opponent_saves": true,
+    "native_fallback_matches": 0,
+    "input_slot_digest_unchanged": true,
+    "native_only": true,
+    "national_matches_present": false
+  },
+  "case_reports": [
+    "tools/.benchmark-runtime/goal-distribution-audit/blowout-fix/balance-shot-final-comparison.json",
+    "tools/.benchmark-runtime/goal-distribution-audit/blowout-fix/balance-shot-final-seed2-comparison.json"
+  ]
+}

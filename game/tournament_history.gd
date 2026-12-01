@@ -13,6 +13,8 @@ static func snapshot(unit: Dictionary, season: int) -> Dictionary:
 		copy["cup_config"] = unit.get("cup_config", {}).duplicate(true)
 		copy["cup_state"] = unit["cup_state"].duplicate(true)
 	copy[UnitSeasonStats.KEY] = UnitSeasonStats.ensure(unit).duplicate(true)
+	if UnitSeasonStats.splits_phases(unit):
+		copy[UnitSeasonStats.KEY_PLAYOFF] = UnitSeasonStats.playoff_bag(unit).duplicate(true)
 	copy["matches"] = []
 	for match_row in unit.get("matches", []):
 		var compact: Dictionary = {}

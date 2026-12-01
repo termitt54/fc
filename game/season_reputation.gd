@@ -54,7 +54,7 @@ static func plan(units: Array, season_number: int, lookup: Callable) -> Dictiona
 			var duration := MatchTypes.REGULAR_MINUTES + (MatchTypes.ET_MINUTES if bool(match_row.get("extra_time", false)) else 0)
 			for id in [int(match_row.get("home_id", 0)), int(match_row.get("away_id", 0))]:
 				club_minutes[id] = int(club_minutes.get(id, 0)) + duration
-		var bag: Dictionary = UnitSeasonStats.ensure(unit)
+		var bag: Dictionary = UnitSeasonStats.season_total(unit)
 		for player_id in bag.keys():
 			var row: Dictionary = bag[player_id]
 			var matches := int(row.get("matches", 0))

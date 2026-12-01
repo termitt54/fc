@@ -78,7 +78,7 @@ void FCSimCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("recover_player", "player", "played"), &FCSimCore::recover_player);
 }
 String FCSimCore::version() const {
-    return "fc-native-5-shot-balance";
+    return "fc-native-5-balanced-shot-prototype";
 }
 void FCSimCore::configure(Dictionary p_data) {
     data = p_data;

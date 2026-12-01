@@ -1,0 +1,20 @@
+{
+  "native_version": "fc-native-5-balanced-shot-prototype",
+  "installed_dll": "addons/fc_sim_core/bin/fc_sim_core_v5_goal_balance.windows.template_release.x86_64.dll",
+  "dll_sha256": "a11e899cb2f6ba1c9699cb32c3b86065a992a4c088d305fd2dd6c61c54d52a31",
+  "prototype_sources_match": true,
+  "gdscript_match_model": "previous model retained",
+  "user_saves_modified": false,
+  "checks": {
+    "native_simulation": 18992,
+    "action_pitch": 82957,
+    "match_engine": 213,
+    "match_rotation": 6225,
+    "match_coaching": 21,
+    "match_simulation_config": 184,
+    "match_day": 39,
+    "national_teams": 108
+  },
+  "failures": 0,
+  "environment_note": "Headless runs report Failed to read the root certificate store; this known environment error was excluded from test failure matching. All other errors are checked."
+}

@@ -34,6 +34,7 @@ const STANDINGS_GOALS_W := 58
 const STANDINGS_GD_W := 42
 const STANDINGS_PTS_W := 44
 const STATS_PREVIEW_ROWS := 8
+const STATS_SCOPE_RECORDS := 2
 const STATS_RANK_W := 18
 const STATS_FLAG_W := 20
 const STATS_CLUB_W := 52
@@ -86,6 +87,7 @@ var _message_dialog: WeMessageDialog
 var _table_mode: String = TABLE_MODE_DIVISIONS
 var _history_tab: int = 0
 var _stats_scope: int = 0
+var _stats_phase: int = 0
 var _stats_ranking: StatsRankingDialog
 var _stats_players: Dictionary = {}
 var _stats_countries: Dictionary = {}
@@ -1674,7 +1676,7 @@ func _build_stats_view(unit: Dictionary) -> void:
 	var tabs := WeTabBar.new()
 	tabs.compact = true
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tabs.set_tabs(PackedStringArray(["Текущий сезон", "Всё время"]))
+	tabs.set_tabs(PackedStringArray(["Текущий сезон", "Всё время", "Рекорды"]))
 	tabs.select(_stats_scope, false)
 	tabs.tab_selected.connect(func(index: int) -> void:
 		if _stats_scope == index:
@@ -1684,28 +1686,66 @@ func _build_stats_view(unit: Dictionary) -> void:
 	)
 	_content.add_child(tabs)
 
+	var split := UnitSeasonStatsScript.splits_phases(unit)
+	if _stats_scope == STATS_SCOPE_RECORDS:
+		_build_stats_records(unit)
+		return
+	if split:
+		var phases := WeTabBar.new()
+		phases.compact = true
+		phases.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		phases.set_tabs(PackedStringArray(["Регулярка", "Плей-офф"]))
+		phases.select(_stats_phase, false)
+		phases.tab_selected.connect(func(index: int) -> void:
+			if _stats_phase == index:
+				return
+			_stats_phase = index
+			_rebuild_content()
+		)
+		_content.add_child(phases)
+
+	var playoff := split and _stats_phase == 1
 	if _stats_scope == 0:
-		_build_stats_boards(unit, UnitSeasonStatsScript.ensure(unit), "Лидеры появятся после первых матчей.")
+		var bag := UnitSeasonStatsScript.playoff_bag(unit) if playoff else UnitSeasonStatsScript.ensure(unit)
+		var empty := "Лидеры плей-офф появятся после первых матчей плей-офф." if playoff else "Лидеры появятся после первых матчей."
+		_build_stats_boards(unit, bag, empty)
 		return
 
-	var career := GameSession.career_player_stats(unit)
+	var career := GameSession.career_player_stats(unit, playoff)
 	if not bool(career.get("ok", false)):
 		_content.add_child(_hint_label(str(career.get("error", "Не удалось прочитать архив турнира."))))
 		return
-	_content.add_child(_dense_hint(
-		"Все сезоны этого турнира. Если игрок менял клуб, показан тот, за который он сыграл больше матчей."
-	))
-	_build_stats_boards(
-		unit,
-		career.get("bag", {}),
-		"В этом турнире ещё нет статистики — лидеры появятся после первых матчей."
-	)
+	var hint := "Все сезоны этого турнира. Если игрок менял клуб, показан тот, за который он сыграл больше матчей."
+	if playoff:
+		hint = "Все сезоны плей-офф этого турнира. Если игрок менял клуб, показан тот, за который он сыграл больше матчей."
+	elif split:
+		hint = "Регулярка за все сезоны этого турнира. Если игрок менял клуб, показан тот, за который он сыграл больше матчей."
+	_content.add_child(_dense_hint(hint))
+	var career_empty := "В плей-офф этого турнира ещё нет статистики." if playoff else "В этом турнире ещё нет статистики — лидеры появятся после первых матчей."
+	_build_stats_boards(unit, career.get("bag", {}), career_empty)
+
+
+func _build_stats_records(unit: Dictionary) -> void:
+	_stats_players.clear()
+	var loaded := GameSession.career_season_editions(unit)
+	if not bool(loaded.get("ok", false)):
+		_content.add_child(_hint_label(str(loaded.get("error", "Не удалось прочитать архив турнира."))))
+		return
+	var editions: Array = loaded.get("editions", [])
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	_content.add_child(grid)
+	for board in UnitSeasonStatsScript.record_boards(UnitSeasonStatsScript.splits_phases(unit)):
+		grid.add_child(_stats_record_card(unit, board, UnitSeasonStatsScript.record_holders(editions, board)))
 
 
 func _build_stats_boards(unit: Dictionary, bag: Dictionary, empty_text: String) -> void:
 	_stats_players.clear()
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 5
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
@@ -1783,7 +1823,7 @@ func _open_stats_ranking(unit: Dictionary, board: Dictionary, bag: Dictionary) -
 	add_child(dialog)
 	dialog.show_ranking(
 		str(board["title"]),
-		"Текущий сезон" if _stats_scope == 0 else "Всё время",
+		_stats_scope_label(unit),
 		ranked.size(),
 		board["accent"],
 		_stats_header_row(str(board["column"]), board["accent"], true),
@@ -1865,11 +1905,86 @@ func _stats_data_row(
 	var player := _player_link(player_id, player_name)
 	player.tooltip_text = player_name
 	cols.add_child(player)
-	cols.add_child(_stats_club_cell(unit, int(row.get("club_id", 0))))
+	var club_id := 0 if bool(player_info.get("is_retired", false)) else int(row.get("club_id", 0))
+	cols.add_child(_stats_club_cell(unit, club_id))
 	var metric_width := RANKING_METRIC_W if detailed else STATS_METRIC_W
 	var metric := _standings_value(UnitSeasonStatsScript.format_metric(row, field), metric_width, accent, true)
 	if detailed:
 		metric.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if field == "goal_contributions":
+		metric.mouse_filter = Control.MOUSE_FILTER_STOP
+		metric.tooltip_text = "Голы: %d · Передачи: %d" % [int(row.get("goals", 0)), int(row.get("assists", 0))]
+	cols.add_child(metric)
+	return panel
+
+
+func _stats_scope_label(unit: Dictionary) -> String:
+	if _stats_scope == STATS_SCOPE_RECORDS:
+		return "Рекорды"
+	var label := "Текущий сезон" if _stats_scope == 0 else "Всё время"
+	if UnitSeasonStatsScript.splits_phases(unit):
+		label += " · " + ("Плей-офф" if _stats_phase == 1 else "Регулярка")
+	return label
+
+
+func _stats_record_card(unit: Dictionary, board: Dictionary, holders: Array) -> PanelContainer:
+	var root := _report_card(str(board.get("title", "")))
+	var accent: Color = board.get("accent", WeTokens.TEXT)
+	var banner := root.get_child(0) as PanelContainer
+	banner.add_theme_stylebox_override(
+		"panel", WeTokens.fill(WeTokens.SURFACE.lerp(accent, 0.13), WeTokens.TABLE_ROW_RADIUS, 12, 8)
+	)
+	var title := banner.get_child(0) as Label
+	title.add_theme_color_override("font_color", accent)
+	title.add_theme_font_size_override("font_size", 14)
+	if holders.is_empty():
+		root.add_child(_hint_label("Пока нет"))
+		return root.get_parent() as PanelContainer
+	root.add_child(_stats_record_header(str(board.get("column", "")), accent))
+	for i in holders.size():
+		root.add_child(_stats_record_row(unit, holders[i], i + 1, str(board.get("field", "")), accent))
+	return root.get_parent() as PanelContainer
+
+
+func _stats_record_header(column: String, accent: Color) -> PanelContainer:
+	var row := _report_row(true)
+	var cols: HBoxContainer = row.get_meta("columns")
+	cols.add_theme_constant_override("separation", 4)
+	cols.add_child(_standings_value("#", STATS_RANK_W, WeTokens.TEXT_DIM))
+	cols.add_child(_standings_value("", STATS_FLAG_W, WeTokens.TEXT_DIM))
+	cols.add_child(_standings_value("Игрок", 0, WeTokens.TEXT_MUTED, false, true))
+	var club := _standings_value("Клуб", 88, WeTokens.TEXT_MUTED)
+	club.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	cols.add_child(club)
+	cols.add_child(_standings_value("Сезон", 52, WeTokens.TEXT_MUTED))
+	cols.add_child(_standings_value(column, 48, accent, true))
+	return row
+
+
+func _stats_record_row(unit: Dictionary, row: Dictionary, place: int, field: String, accent: Color) -> PanelContainer:
+	var panel := _report_row(false, false, place % 2 == 0)
+	var style := panel.get_theme_stylebox("panel") as StyleBoxFlat
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	if place == 1:
+		style.bg_color = style.bg_color.lerp(accent, 0.13)
+	var cols: HBoxContainer = panel.get_meta("columns")
+	cols.add_theme_constant_override("separation", 4)
+	var player_id := int(row.get("player_id", 0))
+	var player_info := _stats_player_info(player_id)
+	var player_name := str(row.get("name", "")).strip_edges()
+	if player_name.is_empty():
+		player_name = str(player_info.get("name", ""))
+	if player_name.is_empty():
+		player_name = "Игрок #%d" % player_id
+	cols.add_child(_standings_value(str(place), STATS_RANK_W, accent if place == 1 else WeTokens.TEXT_MUTED, place == 1))
+	cols.add_child(_stats_flag(int(row.get("nationality_country_id", player_info.get("nationality_country_id", 0)))))
+	var player := _player_link(player_id, player_name)
+	player.tooltip_text = player_name
+	cols.add_child(player)
+	cols.add_child(_stats_club_cell(unit, int(row.get("club_id", 0)), 88))
+	cols.add_child(_standings_value(str(int(row.get("season", 0))), 52, WeTokens.TEXT_MUTED))
+	var metric := _standings_value(UnitSeasonStatsScript.format_metric(row, field), 48, accent, true)
 	if field == "goal_contributions":
 		metric.mouse_filter = Control.MOUSE_FILTER_STOP
 		metric.tooltip_text = "Голы: %d · Передачи: %d" % [int(row.get("goals", 0)), int(row.get("assists", 0))]
@@ -1885,6 +2000,7 @@ func _stats_player_info(player_id: int) -> Dictionary:
 		_stats_players[player_id] = {
 			"name": str(player.get("name", "")).strip_edges(),
 			"nationality_country_id": int(player.get("nationality_country_id", 0)),
+			"is_retired": bool(player.get("is_retired", false)),
 		}
 	return _stats_players[player_id]
 
@@ -1933,15 +2049,17 @@ func _player_link(player_id: int, player_name: String) -> Button:
 	return button
 
 
-func _stats_club_cell(unit: Dictionary, club_id: int) -> HBoxContainer:
+func _stats_club_cell(unit: Dictionary, club_id: int, width: int = STATS_CLUB_W) -> HBoxContainer:
 	var box := HBoxContainer.new()
-	box.custom_minimum_size.x = STATS_CLUB_W
+	box.custom_minimum_size.x = width
 	box.add_theme_constant_override("separation", 4)
 	_center_row(box)
+	if club_id < 1:
+		return box
 	box.add_child(_club_logo_rect(unit, club_id, 16))
 	var short_name := GameSession.club_name(unit, club_id, true)
 	var full_name := GameSession.club_name(unit, club_id)
-	var label := _standings_value(short_name, STATS_CLUB_W - 20, WeTokens.TEXT_MUTED)
+	var label := _standings_value(short_name, width - 20, WeTokens.TEXT_MUTED)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.tooltip_text = full_name
 	box.add_child(label)

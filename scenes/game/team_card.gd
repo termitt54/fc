@@ -341,6 +341,8 @@ func _build_squad_list() -> void:
 		"age": "Возр",
 		"apps": "Игр",
 		"apps_tip": "Старты (выходы на замену)",
+		"goals": "Голы",
+		"assists": "Пасы",
 		"ca": "CA",
 		"pa": "PA",
 		"value": "Цена",
@@ -375,7 +377,9 @@ func _build_squad_list() -> void:
 			var country := _country_info(country_id)
 			var ca := _player_ability(player)
 			var pa := int(player.get("potential_ability", ca))
-			var season := PlayerStatsScript.season_of(player)
+			var season := PlayerStatsScript.sum_rows(PlayerStatsScript.timeline(player).filter(func(row: Dictionary) -> bool:
+				return int(row.get("season", 0)) == GameSession.season_number and int(row.get("club_id", 0)) == _club_id
+			))
 			var starts := int(season.get("starts", 0))
 			var subs := PlayerStatsScript.substitute_apps(season)
 			list.add_child(_player_row({
@@ -385,6 +389,8 @@ func _build_squad_list() -> void:
 				"age": str(int(player.get("age", 0))) if int(player.get("age", 0)) > 0 else "—",
 				"apps": "%d (%d)" % [starts, subs],
 				"apps_tip": "В старте %d · на замене %d" % [starts, subs],
+				"goals": str(int(season["goals"])),
+				"assists": str(int(season["assists"])),
 				"ca": str(ca),
 				"pa": str(pa),
 				"value": _format_money_short(int(player.get("value", 0))),
@@ -1021,6 +1027,8 @@ func _player_row(data: Dictionary, is_header: bool, zebra: bool = false) -> Pane
 		apps.tooltip_text = apps_tip
 		apps.mouse_filter = Control.MOUSE_FILTER_STOP
 	cols.add_child(apps)
+	cols.add_child(_col_label(str(data.get("goals", "")), 38, color, false, HORIZONTAL_ALIGNMENT_RIGHT))
+	cols.add_child(_col_label(str(data.get("assists", "")), 38, color, false, HORIZONTAL_ALIGNMENT_RIGHT))
 	cols.add_child(_col_label(
 		str(data.get("ca", "")),
 		36,

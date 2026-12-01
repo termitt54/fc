@@ -3,7 +3,7 @@
 #include <cmath>
 namespace fc_action {
 inline double duel(double own, double opposing, double influence = 1.0) {
-    return 1.0 / (1.0 + std::exp(std::clamp((opposing - own) * 0.15 * influence, -12.0, 12.0)));
+    return 1.0 / (1.0 + std::exp(std::clamp((opposing - own) * 0.075 * influence, -12.0, 12.0)));
 }
 inline double speed(double skill, double freshness = 1.0) {
     return (3.0 + 0.2 * skill) * (0.5 + 0.5 * freshness);

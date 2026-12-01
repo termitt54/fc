@@ -18,7 +18,9 @@ enum QSkill {
     Q_AIR,
     Q_SKILLS
 };
+enum QRole { QR_OTHER, QR_GK, QR_CB, QR_CM, QR_ST };
 struct QActor {
+    QRole role = QR_OTHER;
     FastDict unit, entry;
     std::array<double, Q_SKILLS> skill;
     std::array<int, 14> stats{};
@@ -28,11 +30,13 @@ struct QActor {
     bool active = true, individual = false, team_player = false, hot = false, ice = false;
 };
 struct QPlan {
+    bool attacking = false;
     std::string style, approach;
     double tactical = 1, coach = 10, effort = 0.8, decision = 1.4, forward = 0.35, shooting = 1;
     double midfield_base = 0.505, midfield_span = 0.39, defender_run = 0.86;
 };
 std::array<QPlan, 2> q_plans;
+std::array<int, 2> q_side_begin{}, q_side_end{};
 std::unordered_map<int64_t, std::array<double, Q_SKILLS>> q_skill_cache;
 const char *q_stat(int k) {
     static const char *names[] = {
@@ -57,8 +61,8 @@ double q_goal_x(int side) { return side == 0 ? q_length : 0.0; }
 int q_nearest(const std::vector<QActor> &a, int side, double x, double y, bool keeper_only = false) {
     int best = -1;
     double value = 1e100;
-    for (int j = 0; j < int(a.size()); ++j) {
-        if (!a[j].active || a[j].side != side || (keeper_only && a[j].slot != "GK"))
+    for (int j = q_side_begin[side]; j < q_side_end[side]; ++j) {
+        if (!a[j].active || a[j].side != side || (keeper_only && a[j].role != QR_GK))
             continue;
         double dx=a[j].x-x, dy=a[j].y-y;
         double d=dx*dx+dy*dy;
@@ -84,6 +88,7 @@ FastDict q_home, q_away;
 std::vector<QActor> q_actors(FastDict home, FastDict away, bool extra) {
     std::vector<QActor> actors;
     for (int side = 0; side < 2; ++side) {
+        q_side_begin[side] = int(actors.size());
         FastArray field = array(side == 0 ? home : away, "on_field");
         std::unordered_map<std::string, int> counts, seen;
         bool emergency = !field.is_empty();
@@ -101,6 +106,8 @@ std::vector<QActor> q_actors(FastDict home, FastDict away, bool extra) {
             a.id = i(p, "id");
             a.side = side;
             a.slot = emergency && j == 0 ? "GK" : std::string(a.unit["slot"]);
+            a.role = a.slot == "GK" ? QR_GK : a.slot == "CB" ? QR_CB : a.slot == "CM" ? QR_CM : a.slot == "ST" ? QR_ST : QR_OTHER;
+
             const char *groups[] = {"technical",   "technical",   "technical",   "technical",
                                     "technical",   "physical",    "physical",    "physical",
                                     "physical",    "set_pieces",  "set_pieces",  "goalkeeping",
@@ -119,7 +126,7 @@ std::vector<QActor> q_actors(FastDict home, FastDict away, bool extra) {
                 if (a.id > 0)
                     q_skill_cache[cache_key] = a.skill;
             }
-            double depth=a.slot=="GK" ? 0.05 : a.slot=="CB" ? 0.28 : a.slot=="CM" ? 0.48 : 0.72;
+            double depth=a.role == QR_GK ? 0.05 : a.role == QR_CB ? 0.28 : a.role == QR_CM ? 0.48 : 0.72;
             int count=counts[a.slot],number=seen[a.slot]++;
             double lane=count==1 ? 0.5 : 0.20+0.60*number/double(count-1);
             a.ax = side == 0 ? depth * q_length : (1 - depth) * q_length;
@@ -134,17 +141,18 @@ std::vector<QActor> q_actors(FastDict home, FastDict away, bool extra) {
             a.ice = b(r, "ice_cold");
             actors.push_back(a);
         }
+        q_side_end[side] = int(actors.size());
     }
     // Marking is one-to-one: several defenders cannot all abandon the same striker.
     for(int side=0;side<2;++side) {
         std::vector<int> markers,targets;
-        for(int j=0;j<int(actors.size());++j) if(actors[j].slot!="GK") (actors[j].side==side?markers:targets).push_back(j);
+        for(int j=0;j<int(actors.size());++j) if(actors[j].role != QR_GK) (actors[j].side==side?markers:targets).push_back(j);
         std::vector<std::vector<double>> weights;
         for(int marker:markers) {
             std::vector<double> row(std::max(markers.size(),targets.size()),0);
             for(int j=0;j<int(targets.size());++j) {
                 const auto& m=actors[marker]; const auto& t=actors[targets[j]];
-                double role=(m.slot=="CB" && t.slot=="ST")?12.0:0.0;
+                double role=(m.role == QR_CB && t.role == QR_ST)?12.0:0.0;
                 if(m.slot==t.slot) role+=5;
                 row[j]=100-q_distance(m.ax,m.ay,t.x,t.y)+role;
             }
@@ -155,38 +163,37 @@ std::vector<QActor> q_actors(FastDict home, FastDict away, bool extra) {
     }
     return actors;
 }
-void q_move(std::vector<QActor> &a, int owner, double dt, int held = -1) {
+std::vector<std::pair<double,double>> q_move_before;
+void q_move(std::vector<QActor> &a, int owner, double dt, int held = -1, double ball_x = -1, double ball_y = -1, double flight_elapsed = 0) {
     if (owner < 0)
         return;
-    std::vector<std::pair<double, double>> before;
-    before.reserve(a.size());
-    for (const auto &actor : a)
-        before.emplace_back(actor.x, actor.y);
-    auto nearest_before = [&](int side, double x, double y) {
-        int best = -1;
-        double distance = 1e100;
-        for (int k = 0; k < int(a.size()); ++k)
-            if (a[k].active && a[k].side == side) {
-                double dx = before[k].first - x, dy = before[k].second - y, d = dx * dx + dy * dy;
-                if (d < distance) {
-                    distance = d;
-                    best = k;
-                }
-            }
-        return best;
-    };
     const int side = a[owner].side;
-    const double bx = a[owner].x, by = a[owner].y;
-    const int pressing_actor = nearest_before(1 - side, bx, by);
+    auto &before = q_move_before;
+    before.resize(a.size());
+    // Only the defending players read their marked attackers from this snapshot.
+    for (int j=q_side_begin[side];j<q_side_end[side];++j)
+        before[j]={a[j].x,a[j].y};
+    const double bx = ball_x >= 0 ? ball_x : a[owner].x, by = ball_y >= 0 ? ball_y : a[owner].y;
+    const int pressing_actor = q_nearest(a,1 - side,bx,by);
     for (int j = 0; j < int(a.size()); ++j) {
         QActor &u = a[j];
         if (!u.active)
             continue;
+        double response_dt = dt;
+        if (ball_x >= 0 && u.side != side && u.role != QR_GK)
+            response_dt = std::max(0.0, dt - std::max(0.0, 0.3 - flight_elapsed));
+        if (j == owner || j == held || u.delay > 0 || response_dt <= 0) {
+            u.delay = std::max(0.0, u.delay - dt);
+            double effort = 0.55 + (0.0 / std::max(dt, 0.001)) /
+                std::max(fc_action::speed(u.skill[Q_PACE], u.fresh), 1.0);
+            u.fresh = std::max(0.25, u.fresh - u.drain * (dt / 300.0) * effort);
+            continue;
+        }
         double tx = u.ax, ty = u.ay;
         const QPlan &plan = q_plans[u.side];
         const std::string &style = plan.style;
         double tactical = plan.tactical, coach = plan.coach;
-        if (u.slot == "GK") {
+        if (u.role == QR_GK) {
             double own_goal = q_goal_x(1 - u.side), ball_distance = std::max(std::abs(bx - own_goal), 0.5);
             tx = own_goal + (u.side == 0 ? 1 : -1) * q_length * 0.035;
             if (u.side != side && ball_distance < 12)
@@ -198,15 +205,15 @@ void q_move(std::vector<QActor> &a, int owner, double dt, int held = -1) {
         } else if (u.side == side) {
             double advance=(u.side==0 ? bx : q_length-bx)-q_length*0.45;
             double penetration=clamp(advance/(q_length*0.40),0.0,1.0);
-            bool attacking=style=="attacking";
+            bool attacking=plan.attacking;
             double depth=0.72+0.17*penetration,inward=0.50;
-            if(u.slot=="CM") {depth=plan.midfield_base+plan.midfield_span*penetration; inward=0.65;}
-            else if(u.slot=="CB") {
+            if(u.role == QR_CM) {depth=plan.midfield_base+plan.midfield_span*penetration; inward=0.65;}
+            else if(u.role == QR_CB) {
                 bool runner=(u.ay<q_width*0.30 && by<q_width/2) || (u.ay>q_width*0.70 && by>=q_width/2);
                 depth=0.28+(runner ? plan.defender_run*std::pow(penetration,0.70) : 0.12*penetration);
                 inward=runner ? 0.80 : 0.0;
             }
-            depth+=(attacking ? 0.01 : -0.025)*penetration*q_plans[u.side].tactical;
+            depth+=(-0.0075+((attacking ? 0.01 : -0.025)+0.0075)*0.5)*penetration*q_plans[u.side].tactical;
             tx=q_length*(u.side==0 ? depth : 1-depth);
             ty+=(q_width/2-ty)*inward*penetration;
         } else {
@@ -230,7 +237,7 @@ void q_move(std::vector<QActor> &a, int owner, double dt, int held = -1) {
         if (j != owner && j != held && u.delay <= 0 && dist > 0.0001) {
             double pace = fc_action::speed(u.skill[Q_PACE], u.fresh);
             double effort = plan.effort;
-            moved = std::min(dist, pace * dt * effort);
+            moved = std::min(dist, pace * response_dt * effort);
             u.x += (tx - u.x) * moved / dist;
             u.y += (ty - u.y) * moved / dist;
             u.metres += moved;
@@ -258,7 +265,7 @@ void q_restart(std::vector<QActor> &a, int &owner, int side, bool kickoff = fals
 int q_penalty_trial(double penalties, double reflexes, double positioning, bool has_keeper = true) {
     double sigma =
         fc_action::sigma(penalties, q_penalty_distance, true) /
-        std::max(k("penalty_conversion_base", "PENALTY_CONVERSION_BASE") / c("PENALTY_CONVERSION_BASE"), 0.1);
+        std::max(q_const_k_penalty_conversion_base / q_const_c_penalty_conversion_base, 0.1);
     double target =
         (rng->randf() < 0.5 ? -1 : 1) * (1.6 + 0.03 * penalties) * q_goal_width / 5.0 + rng->randfn(0, sigma);
     double height = 0.25 + rng->randf() * 1.5 + rng->randfn(0, sigma * 0.15);
@@ -271,12 +278,17 @@ int q_penalty_trial(double penalties, double reflexes, double positioning, bool 
     double stance = (rng->randf() < 0.5 ? -1 : 1) * (0.9 + 0.025 * positioning);
     return std::abs(target - stance) <= 0.45 + 4 * available && height <= 1.2 + 1.8 * available ? 1 : 2;
 }
+double q_nominal_power(const QActor &u) {
+    return 14.5+0.4*(0.5*q_skill(u,Q_STRENGTH)+0.5*q_skill(u,Q_TECH));
+}
 bool q_shot(std::vector<QActor> &a, int &owner, int assist, double second, bool penalty = false) {
     QActor &u = a[owner];
     const int side = u.side;
     FastDict team = side == 0 ? q_home : q_away, opposition = side == 0 ? q_away : q_home;
     double gx = q_goal_x(side), distance = q_distance(u.x, u.y, gx, q_width / 2);
-    double skill = q_skill(u, penalty ? Q_PENALTY : (b(u.unit, "free_kick") ? Q_DELIVERY : Q_FINISH));
+    int skill_key = penalty ? Q_PENALTY : (b(u.unit,"free_kick") ? Q_DELIVERY : Q_FINISH);
+    double skill = q_skill(u,skill_key);
+    if (skill_key==Q_FINISH) skill=0.75*skill+0.25*q_skill(u,Q_TECH);
     u.unit["free_kick"] = false;
     if (penalty && u.ice)
         skill = std::min(20.0, skill + 1.0);
@@ -309,7 +321,7 @@ bool q_shot(std::vector<QActor> &a, int &owner, int assist, double second, bool 
     double aim = (rng->randf() < 0.5 ? -1.0 : 1.0) * (1.6 + 0.03 * skill) * q_goal_width / 5.0;
     double sigma = fc_action::sigma(skill, distance, penalty);
     sigma *=
-        std::sqrt(c("SHOT_ON_TARGET_BASE") / std::max(k("shot_on_target_base", "SHOT_ON_TARGET_BASE"), 0.1));
+        std::sqrt(q_const_c_shot_on_target_base / std::max(q_const_k_shot_on_target_base, 0.1));
     double target = q_width / 2 + aim + rng->randfn(0, sigma);
     double height = (0.25 + rng->randf() * 1.5) + rng->randfn(0, sigma * 0.15);
     inc(team, "shots");
@@ -325,14 +337,14 @@ bool q_shot(std::vector<QActor> &a, int &owner, int assist, double second, bool 
     if (!penalty) {
         for (int j = 0; j < int(a.size()); ++j) {
             auto &d = a[j];
-            if (!d.active || d.side == side || d.slot == "GK")
+            if (!d.active || d.side == side || d.role == QR_GK)
                 continue;
             double vx = gx - u.x, vy = target - u.y, norm = vx * vx + vy * vy;
             double f = norm > 0 ? ((d.x - u.x) * vx + (d.y - u.y) * vy) / norm : 0;
             if (f < 0.05 || f > 0.90)
                 continue;
             double lateral = q_distance(d.x, d.y, u.x + f * vx, u.y + f * vy);
-            double flight = distance * f / (14 + 0.4 * skill);
+            double flight = distance * f / q_nominal_power(u);
             double reach = 0.30 + 0.035 * q_skill(d, Q_DEFEND) +
                            fc_action::speed(d.skill[Q_PACE], d.fresh) *
                                std::max(0.0, flight - (0.9 - 0.035 * q_skill(d, Q_DEFEND)));
@@ -350,8 +362,8 @@ bool q_shot(std::vector<QActor> &a, int &owner, int assist, double second, bool 
     if (keeper >= 0) {
         QActor &g = a[keeper];
         double plane = std::max(0.5, std::abs(g.x - u.x));
-        double speed = (14 + 0.4 * skill) * std::sqrt(k("shot_conversion_base", "SHOT_CONVERSION_BASE") * q_shot_speed_factor /
-                                                      c("SHOT_CONVERSION_BASE"));
+        double speed = q_nominal_power(u) * std::sqrt(q_const_k_shot_conversion_base * q_shot_speed_factor /
+                                                      q_const_c_shot_conversion_base);
         double flight = plane / std::max(speed, 1.0);
         double available =
             std::max(0.0, flight + (penalty ? 0 : 0.08) - fc_action::reaction(q_skill(g, Q_REFLEX)));
@@ -405,7 +417,35 @@ bool q_shot(std::vector<QActor> &a, int &owner, int assist, double second, bool 
     q_restart(a, owner, 1 - side, true);
     return true;
 }
+double q_const_k_penalty_conversion_base = 0;
+double q_const_c_penalty_conversion_base = 0;
+double q_const_c_shot_on_target_base = 0;
+double q_const_k_shot_on_target_base = 0;
+double q_const_k_shot_conversion_base = 0;
+double q_const_c_shot_conversion_base = 0;
+double q_const_c_chances_per_phase = 0;
+double q_const_k_chances_per_phase = 0;
+double q_const_k_penalty_per_phase = 0;
+double q_const_c_penalty_per_phase = 0;
+double q_const_k_chance_create_base = 0;
+double q_const_c_chance_create_base = 0;
+double q_const_k_duel_skill_influence = 0;
+double q_const_k_set_piece_share = 0;
 void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
+    q_const_k_penalty_conversion_base = k("penalty_conversion_base", "PENALTY_CONVERSION_BASE");
+    q_const_c_penalty_conversion_base = c("PENALTY_CONVERSION_BASE");
+    q_const_c_shot_on_target_base = c("SHOT_ON_TARGET_BASE");
+    q_const_k_shot_on_target_base = k("shot_on_target_base", "SHOT_ON_TARGET_BASE");
+    q_const_k_shot_conversion_base = k("shot_conversion_base", "SHOT_CONVERSION_BASE") / 0.30 * 0.325;
+    q_const_c_shot_conversion_base = c("SHOT_CONVERSION_BASE");
+    q_const_c_chances_per_phase = c("CHANCES_PER_PHASE");
+    q_const_k_chances_per_phase = k("chances_per_phase", "CHANCES_PER_PHASE");
+    q_const_k_penalty_per_phase = k("penalty_per_phase", "PENALTY_PER_PHASE");
+    q_const_c_penalty_per_phase = c("PENALTY_PER_PHASE");
+    q_const_k_chance_create_base = k("chance_create_base", "CHANCE_CREATE_BASE");
+    q_const_c_chance_create_base = c("CHANCE_CREATE_BASE");
+    q_const_k_duel_skill_influence = knob("duel_skill_influence", 1);
+    q_const_k_set_piece_share = k("set_piece_share", "SET_PIECE_SHARE");
     q_home = home;
     q_away = away;
     FastDict actions = core.data["action_constants"];
@@ -418,14 +458,15 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
         FastDict team = side == 0 ? home : away;
         auto &plan = q_plans[side];
         plan.style = std::string(team["style"]);
+        plan.attacking = plan.style == "attacking";
         plan.approach = std::string(team.get("approach", "normal"));
         plan.tactical = knob("tactics_influence", 1);
         plan.coach = clamp(10 + (i(team, "tactics", 10) - 10) * n(team, "coach_influence", 1), 1, 20);
         plan.effort = clamp(0.80 + 0.005 * (n(team, "motivation", 10) - 10) * n(team, "coach_influence", 1),
                             0.65, 0.90);
         plan.decision =
-            clamp(1.4 / std::max(n(sub(team, "profile"), "tempo", 1), 0.4) * c("CHANCES_PER_PHASE") /
-                      std::max(k("chances_per_phase", "CHANCES_PER_PHASE"), 0.1),
+            clamp(1.4 / std::max(n(sub(team, "profile"), "tempo", 1), 0.4) * q_const_c_chances_per_phase /
+                      std::max(q_const_k_chances_per_phase, 0.1),
                   0.4, 8.0);
         plan.midfield_base=n(actions,"MIDFIELD_ATTACK_DEPTH_BASE",0.505);
         plan.midfield_span=n(actions,"MIDFIELD_ATTACK_DEPTH_SPAN",0.39);
@@ -467,7 +508,7 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
         double distance = q_distance(u.x, u.y, q_goal_x(side), q_width / 2);
         bool in_box=distance<9.0 && std::abs(u.y-q_width/2)<8.0;
         double contact_caution=in_box?0.40:1.0;
-        if (defender >= 0 && u.slot != "GK" && close < 1.5 &&
+        if (defender >= 0 && u.role != QR_GK && close < 1.5 &&
             rng->randf() <
                 contact_caution * (0.004 + 0.002 * (21 - q_skill(a[defender], Q_DEFEND))) * (a[defender].hot ? 1.6 : 1.0)) {
             auto &d = a[defender];
@@ -477,8 +518,8 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
             inc(d.entry, "fouls");
             q_event("FOUL", d, second, d.x, d.y, u.id);
             if (in_box &&
-                rng->randf() < std::min(1.0, k("penalty_per_phase", "PENALTY_PER_PHASE") /
-                                                 std::max(c("PENALTY_PER_PHASE"), 0.001))) {
+                rng->randf() < std::min(1.0, q_const_k_penalty_per_phase /
+                                                 std::max(q_const_c_penalty_per_phase, 0.001))) {
                 int taker = current;
                 for (int j = 0; j < int(a.size()); ++j)
                     if (a[j].active && a[j].side == side &&
@@ -499,16 +540,52 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
             continue;
         }
         double combination = (assist > 0 || distance < 3.5) ? 1.0 : unassisted_shot;
-        if ((u.slot != "GK" || q_progress(u)>q_length*0.15) && distance < shooting_range &&
-            rng->randf() < clamp((0.07 + (shooting_range - distance) * 0.025) * q_plans[side].shooting * combination * shot_frequency *
-                                     k("chance_create_base", "CHANCE_CREATE_BASE") / c("CHANCE_CREATE_BASE"),
-                                 0.001, 0.45)) {
+        bool may_shoot = (u.role != QR_GK || q_progress(u)>q_length*0.15) && distance < shooting_range;
+        double decision_roll=may_shoot ? rng->randf() : 1;
+        bool shoot_now = may_shoot && decision_roll < clamp((0.07 + (shooting_range - distance) * 0.025) * q_plans[side].shooting * combination * shot_frequency * 1.8 *
+                                     q_const_k_chance_create_base / q_const_c_chance_create_base,
+                                 0.001, 0.45);
+        double pass_preference=std::max(0.05,1+(0.62-1)*q_plans[side].tactical);
+        bool consider_pass=may_shoot && decision_roll<clamp(
+            (0.07+(shooting_range-distance)*0.025)*pass_preference*shot_frequency*1.8*
+            q_const_k_chance_create_base/q_const_c_chance_create_base,0.001,0.45);
+        int better_option = -1;
+        double best_option_distance = distance - 3.0;
+        if (consider_pass && 1>0) {
+            for (int j=q_side_begin[side]; j<q_side_end[side]; ++j) {
+                const auto &receiver=a[j];
+                if(j==owner || !receiver.active || receiver.side!=side || receiver.role == QR_GK) continue;
+                double receiver_distance=q_distance(receiver.x,receiver.y,q_goal_x(side),q_width/2);
+                if(receiver_distance>=best_option_distance) continue;
+                int marker=q_nearest(a,1-side,receiver.x,receiver.y);
+                double space=marker<0 ? 10 : q_distance(receiver.x,receiver.y,a[marker].x,a[marker].y);
+                if(space<3.0) continue;
+                double pass_distance=q_distance(u.x,u.y,receiver.x,receiver.y);
+                double vx=receiver.x-u.x,vy=receiver.y-u.y,norm=vx*vx+vy*vy;
+                double risk=0;
+                for(const auto &defender_actor:a) {
+                    if(!defender_actor.active || defender_actor.side==side) continue;
+                    double f=norm>0 ? ((defender_actor.x-u.x)*vx+(defender_actor.y-u.y)*vy)/norm : 0;
+                    if(f<0.05 || f>1.08) continue;
+                    double lateral=q_distance(defender_actor.x,defender_actor.y,u.x+f*vx,u.y+f*vy);
+                    double flight=pass_distance*f/(8+0.35*q_skill(u,Q_PASS));
+                    double reach=0.35+0.04*q_skill(defender_actor,Q_DEFEND)+fc_action::speed(defender_actor.skill[Q_PACE],defender_actor.fresh)*std::max(0.0,flight-(0.9-0.035*q_skill(defender_actor,Q_DEFEND)));
+                    risk+=std::max(0.0,reach+0.5-lateral);
+                }
+                if(risk>0) continue;
+                better_option=j;
+                best_option_distance=receiver_distance;
+            }
+            q_event("SHOT_CHOICE",u,second,u.x,u.y,better_option>=0 ? a[better_option].id : 0,better_option>=0);
+        }
+        bool defer_shot=consider_pass && better_option>=0 && 1>0;
+        if (shoot_now && !defer_shot) {
             if (defender >= 0 && close < 2.2) {
                 auto &d = a[defender];
-                double defence = q_skill(d, d.slot == "GK" ? Q_EXITS : Q_DEFEND);
+                double defence = q_skill(d, d.role == QR_GK ? Q_EXITS : Q_DEFEND);
                 if (rng->randf() >
-                    fc_action::duel(q_skill(u, Q_FINISH), defence, knob("duel_skill_influence", 1))) {
-                    ++d.stats[d.slot == "GK" ? 6 : 8];
+                    fc_action::duel(q_skill(u, Q_FINISH), defence, q_const_k_duel_skill_influence)) {
+                    ++d.stats[d.role == QR_GK ? 6 : 8];
                     q_event("BLOCK", d, second, d.x, d.y, u.id);
                     owner = defender;
                     assist = 0;
@@ -523,10 +600,10 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
             elapsed += scored ? 32.0 : 12.0;
             continue;
         }
-        if ((u.slot != "GK" || q_progress(u)>q_length*0.15) && close < 1.3 && rng->randf() < 0.25) {
+        if ((u.role != QR_GK || q_progress(u)>q_length*0.15) && close < 1.3 && rng->randf() < 0.25) {
             auto &d = a[defender];
             bool held = rng->randf() < fc_action::duel(q_skill(u, Q_STRENGTH), q_skill(d, Q_STRENGTH),
-                                                       knob("duel_skill_influence", 1));
+                                                       q_const_k_duel_skill_influence);
             if (!held) {
                 ++d.stats[6];
                 owner = defender;
@@ -537,14 +614,14 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
             if (!held)
                 continue;
         }
-        bool dribble = (u.slot != "GK" || q_progress(u)>q_length*0.15) && close < 5.0 &&
+        bool dribble = !defer_shot && (u.role != QR_GK || q_progress(u)>q_length*0.15) && close < 5.0 &&
                        rng->randf() < (0.35 + (u.individual ? 0.16 : 0) - (u.team_player ? 0.09 : 0));
         if (dribble) {
             ++u.stats[4];
             auto &d = a[defender];
             bool won = rng->randf() < fc_action::duel(q_skill(u, Q_DRIBBLE),
-                                                      q_skill(d, d.slot == "GK" ? Q_EXITS : Q_DEFEND),
-                                                      knob("duel_skill_influence", 1));
+                                                      q_skill(d, d.role == QR_GK ? Q_EXITS : Q_DEFEND),
+                                                      q_const_k_duel_skill_influence);
             if (won) {
                 ++u.stats[5];
                 double step = fc_action::speed(u.skill[Q_PACE], u.fresh) * 0.65;
@@ -564,19 +641,23 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
         }
         int target = -1;
         double best = -1e100;
-        const std::string style = team["style"];
         double forward = q_plans[side].forward;
-        for (int j = 0; j < int(a.size()); ++j) {
-            if (j == owner || !a[j].active || a[j].side != side || a[j].slot == "GK")
+        for (int j = q_side_begin[side]; j < q_side_end[side]; ++j) {
+            if (j == owner || !a[j].active || a[j].side != side || a[j].role == QR_GK)
                 continue;
+            if (defer_shot) {
+                rng->randf_range(-1, 1);
+                continue;
+            }
             double d = q_distance(u.x, u.y, a[j].x, a[j].y);
             int marker = q_nearest(a, 1 - side, a[j].x, a[j].y);
             double space = marker < 0 ? 10 : q_distance(a[j].x, a[j].y, a[marker].x, a[marker].y);
             double score =
                 (q_progress(a[j]) - q_progress(u)) * forward + std::min(space, 10.0) * 0.7 - d * 0.06;
             double route_risk = 0, vx = a[j].x - u.x, vy = a[j].y - u.y, norm = vx * vx + vy * vy;
-            for (const auto &marker_actor : a) {
-                if (!marker_actor.active || marker_actor.side == side || marker_actor.slot == "GK")
+            for (int marker_index=q_side_begin[1-side]; marker_index<q_side_end[1-side]; ++marker_index) {
+                const auto &marker_actor = a[marker_index];
+                if (!marker_actor.active || marker_actor.side == side || marker_actor.role == QR_GK)
                     continue;
                 double along =
                     norm > 0 ? ((marker_actor.x - u.x) * vx + (marker_actor.y - u.y) * vy) / norm : 0;
@@ -598,7 +679,8 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
                 target = j;
             }
         }
-        if (target < 0 || (best < 1.5 && close > 3.0 && u.slot != "GK")) {
+        if(defer_shot) { target=better_option; best=1.5; }
+        if (target < 0 || (best < 1.5 && close > 3.0 && u.role != QR_GK)) {
             double step =
                 std::min(std::max(0.2, close - 1.5), fc_action::speed(u.skill[Q_PACE], u.fresh) * 0.75);
             u.x = clamp(u.x + (side == 0 ? step : -step), 1, q_length - 1);
@@ -611,9 +693,9 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
         bool cross = b(u.unit, "free_kick");
         u.unit["free_kick"] = false;
         if (!cross)
-            cross = u.slot != "GK" && q_progress(u) > q_length * 0.48 &&
+            cross = u.role != QR_GK && q_progress(u) > q_length * 0.48 &&
                     (std::abs(u.y-q_width/2)>q_width*0.20) &&
-                    rng->randf() < k("set_piece_share", "SET_PIECE_SHARE");
+                    rng->randf() < q_const_k_set_piece_share;
         if (q_offside && q_progress(a[target]) > q_length / 2 && q_progress(a[target]) > q_progress(u)) {
             std::vector<double> line;
             for (const auto &d : a)
@@ -642,18 +724,18 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
         double first = 1e100;
         for (int j = 0; j < int(a.size()); ++j) {
             auto &x = a[j];
-            if (!x.active || x.side == side || (!cross && x.slot == "GK"))
+            if (!x.active || x.side == side || (!cross && x.role == QR_GK))
                 continue;
             double f = norm > 0 ? ((x.x - u.x) * vx + (x.y - u.y) * vy) / norm : 0;
             if (f < 0.05 || f > 1.08)
                 continue;
             double lateral = q_distance(x.x, x.y, u.x + f * vx, u.y + f * vy);
-            double ability = q_skill(x, x.slot == "GK" ? Q_AIR : (cross ? Q_STRENGTH : Q_DEFEND));
+            double ability = q_skill(x, x.role == QR_GK ? Q_AIR : (cross ? Q_STRENGTH : Q_DEFEND));
             double available = std::max(0.0, flight * f - (0.9 - 0.035 * ability));
             double reach = 0.35 + 0.04 * ability + fc_action::speed(x.skill[Q_PACE], x.fresh) * available;
-            if (cross && x.slot != "GK" && f < 0.75)
+            if (cross && x.role != QR_GK && f < 0.75)
                 continue;
-            if (cross && x.slot == "GK")
+            if (cross && x.role == QR_GK)
                 reach = std::min(reach, 2.0 + 0.15 * q_skill(x, Q_EXITS));
             if (lateral < reach && f < first) {
                 interceptor = j;
@@ -664,9 +746,9 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
             q_distance(a[target].x, a[target].y, receive_x, receive_y) <=
                 fc_action::speed(a[target].skill[Q_PACE], a[target].fresh) * flight * 0.8 + 1.2) {
             auto &contest = a[interceptor];
-            if (rng->randf() >= fc_action::duel(q_skill(contest, contest.slot == "GK" ? Q_AIR : Q_STRENGTH),
+            if (rng->randf() >= fc_action::duel(q_skill(contest, contest.role == QR_GK ? Q_AIR : Q_STRENGTH),
                                                 q_skill(a[target], Q_STRENGTH),
-                                                knob("duel_skill_influence", 1))) {
+                                                q_const_k_duel_skill_influence)) {
                 ++a[target].stats[11];
                 q_event("AERIAL_DUEL", a[target], second, a[target].x, a[target].y, contest.id);
                 interceptor = -1;
@@ -684,7 +766,20 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
             elapsed += flight + 8;
             continue;
         }
-        q_move(a, owner, flight, target);
+        int observed_keeper=q_nearest(a,1-side,q_goal_x(side),q_width/2,true);
+        double keeper_x=observed_keeper>=0 ? a[observed_keeper].x : 0;
+        double keeper_y=observed_keeper>=0 ? a[observed_keeper].y : 0;
+        if(1>0) {
+            double from_x=u.x,from_y=u.y;
+            int limit=int(0);
+            int steps=limit>0 ? std::min(limit,std::max(1,int(std::ceil(flight/0.20)))) : std::max(1,int(std::ceil(flight/0.20)));
+            for(int step=0;step<steps;++step) {
+                double f=(step+0.5)/double(steps);
+                q_move(a,owner,flight/steps,target,0>0 ? from_x : from_x+(tx-from_x)*f,0>0 ? from_y : from_y+(ty-from_y)*f,step*flight/steps);
+            }
+        } else q_move(a, owner, flight, target);
+        if(observed_keeper>=0)
+            q_event("FLIGHT_REACTION",u,second,q_distance(keeper_x,keeper_y,a[observed_keeper].x,a[observed_keeper].y),flight,a[target].id,true);
         elapsed += flight;
         if (cross) {
             auto &receiver = a[target];
@@ -717,8 +812,13 @@ void q_pitch_phase(FastDict home, FastDict away, int start, bool extra) {
             owner = target;
             q_second_assist=assist;
             assist = u.id;
-            q_move(a, owner, fc_action::trap(q_skill(a[target], Q_TECH)));
-            elapsed += fc_action::trap(q_skill(a[target], Q_TECH));
+            double trap=fc_action::trap(q_skill(a[target],Q_TECH));
+            double before_x=observed_keeper>=0 ? a[observed_keeper].x : 0;
+            double before_y=observed_keeper>=0 ? a[observed_keeper].y : 0;
+            q_move(a, owner, trap);
+            elapsed += trap;
+            if(observed_keeper>=0)
+                q_event("TRAP_REACTION",u,second,q_distance(before_x,before_y,a[observed_keeper].x,a[observed_keeper].y),trap,a[target].id,true);
         } else {
             ++a[target].stats[3];
             owner = q_nearest(a, 1 - side, tx, ty);

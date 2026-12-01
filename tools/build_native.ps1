@@ -2,7 +2,7 @@ param(
     [switch]$Bootstrap,
     [ValidateRange(1, 64)][int]$Jobs = 8,
     [string]$Python = '',
-    [ValidatePattern('^[a-z0-9_]+$')][string]$LibraryName = 'fc_sim_core_v5_shot_balance'
+    [ValidatePattern('^[a-z0-9_]+$')][string]$LibraryName = 'fc_sim_core_v5_goal_balance'
 )
 $ErrorActionPreference = 'Stop'
 $nativeProject = Split-Path -Parent $PSScriptRoot

@@ -77,6 +77,8 @@ var history_head: int = 0
 var _pending_history: Array = []
 var _career_stats_cache_key := ""
 var _career_stats_history: Dictionary = {}
+var _career_stats_playoff: Dictionary = {}
+var _career_stats_editions: Array = []
 ## Transient diagnostics, never saved or used by simulation decisions.
 var last_market_profile: Dictionary = {}
 var market_planner_cache: Dictionary = {} # Transient window data, never serialized.
@@ -98,6 +100,8 @@ func start_new_game(seed_override: int = -1) -> Dictionary:
 	_pending_history.clear()
 	_career_stats_cache_key = ""
 	_career_stats_history = {}
+	_career_stats_playoff = {}
+	_career_stats_editions = []
 	save_slot = DEFAULT_SLOT
 	if seed_override >= 0:
 		_rng.seed = seed_override
@@ -176,6 +180,8 @@ func clear() -> void:
 	_pending_history.clear()
 	_career_stats_cache_key = ""
 	_career_stats_history = {}
+	_career_stats_playoff = {}
+	_career_stats_editions = []
 	is_active = false
 	season_number = 1
 	season_day = MARKET_OPEN_DAY
@@ -1196,6 +1202,7 @@ func _reset_unit_for_new_season(unit: Dictionary) -> Dictionary:
 	next["matches"] = matches
 	next["standings"] = _empty_standings(divisions)
 	next["season_player_stats"] = UnitSeasonStatsScript.empty_bag()
+	next["season_player_stats_playoff"] = UnitSeasonStatsScript.empty_bag()
 	var playoff: Dictionary = next.get("playoff", {})
 	playoff["started"] = false
 	playoff["finished"] = false
@@ -2042,27 +2049,71 @@ func get_tournament_season(unit_id: int, season: int) -> Dictionary:
 
 
 ## All editions of this tournament, including the live season. Club splits stay inside the bag.
-func career_player_stats(unit: Dictionary) -> Dictionary:
+## playoff reads the division playoff bags only; cups keep a single chart.
+func career_player_stats(unit: Dictionary, playoff: bool = false) -> Dictionary:
 	var unit_id := int(unit.get("id", 0))
-	var pending := _pending_stat_bags(unit_id)
-	var key := "%d:%d:%d" % [history_head, unit_id, pending.size()]
+	var pending_regular := _pending_stat_bags(unit_id, false)
+	var pending_playoff := _pending_stat_bags(unit_id, true)
+	var key := "%d:%d:%d:%d" % [history_head, unit_id, pending_regular.size(), pending_playoff.size()]
 	if _career_stats_cache_key != key:
 		var loaded := SaveStoreScript.new().tournament_stat_bags(history_head, unit_id, season_number)
 		if not loaded.get("success", false):
 			return {"ok": false, "error": str(loaded.get("error", "Не удалось прочитать архив турнира")), "bag": {}}
-		var bags: Array = loaded.get("data", [])
-		bags.append_array(pending)
-		_career_stats_history = UnitSeasonStatsScript.combine(bags)
+		var data: Variant = loaded.get("data", {})
+		if typeof(data) != TYPE_DICTIONARY:
+			return {"ok": false, "error": "Не удалось прочитать архив турнира", "bag": {}}
+		var regular_bags: Array = (data as Dictionary).get("regular", [])
+		regular_bags = regular_bags.duplicate()
+		regular_bags.append_array(pending_regular)
+		var playoff_bags: Array = (data as Dictionary).get("playoff", [])
+		playoff_bags = playoff_bags.duplicate()
+		playoff_bags.append_array(pending_playoff)
+		_career_stats_history = UnitSeasonStatsScript.combine(regular_bags)
+		_career_stats_playoff = UnitSeasonStatsScript.combine(playoff_bags)
+		_career_stats_editions = _season_editions((data as Dictionary).get("editions", []), unit_id)
 		_career_stats_cache_key = key
-	var bag := UnitSeasonStatsScript.combine([
-		_career_stats_history,
-		UnitSeasonStatsScript.ensure(unit),
-	])
-	return {"ok": true, "bag": bag}
+	var live := UnitSeasonStatsScript.playoff_bag(unit) if playoff else UnitSeasonStatsScript.ensure(unit)
+	var archived := _career_stats_playoff if playoff else _career_stats_history
+	return {"ok": true, "bag": UnitSeasonStatsScript.combine([archived, live])}
 
 
-func _pending_stat_bags(unit_id: int) -> Array:
-	var bags: Array = []
+## One bag per closed season, plus nothing from the live season. Records append that themselves.
+func career_season_editions(unit: Dictionary) -> Dictionary:
+	var loaded := career_player_stats(unit)
+	if not bool(loaded.get("ok", false)):
+		return loaded
+	var editions: Array = _career_stats_editions.duplicate()
+	editions.append({
+		"season": season_number,
+		"regular": UnitSeasonStatsScript.ensure(unit),
+		"playoff": UnitSeasonStatsScript.playoff_bag(unit),
+	})
+	return {"ok": true, "editions": editions}
+
+
+func _season_editions(stored: Variant, unit_id: int) -> Array:
+	var editions: Array = []
+	var seen: Dictionary = {}
+	if typeof(stored) == TYPE_ARRAY:
+		for edition in stored:
+			if typeof(edition) != TYPE_DICTIONARY:
+				continue
+			var season := int((edition as Dictionary).get("season", 0))
+			if season < 1 or seen.has(season):
+				continue
+			seen[season] = true
+			editions.append(edition)
+	for edition in _pending_stat_editions(unit_id):
+		var season := int(edition.get("season", 0))
+		if season < 1 or seen.has(season):
+			continue
+		seen[season] = true
+		editions.append(edition)
+	return editions
+
+
+func _pending_stat_editions(unit_id: int) -> Array:
+	var editions: Array = []
 	for record in _pending_history:
 		if typeof(record) != TYPE_DICTIONARY or str(record.get("kind", "")) != "tournament_season":
 			continue
@@ -2071,7 +2122,32 @@ func _pending_stat_bags(unit_id: int) -> Array:
 		var snap: Variant = record.get("unit", {})
 		if typeof(snap) != TYPE_DICTIONARY:
 			continue
-		var bag: Variant = (snap as Dictionary).get(UnitSeasonStatsScript.KEY, {})
+		var regular: Variant = (snap as Dictionary).get(UnitSeasonStatsScript.KEY, {})
+		var playoff: Variant = (snap as Dictionary).get(UnitSeasonStatsScript.KEY_PLAYOFF, {})
+		var regular_bag: Dictionary = regular if typeof(regular) == TYPE_DICTIONARY else {}
+		var playoff_bag: Dictionary = playoff if typeof(playoff) == TYPE_DICTIONARY else {}
+		if regular_bag.is_empty() and playoff_bag.is_empty():
+			continue
+		editions.append({
+			"season": int(record.get("season", 0)),
+			"regular": regular_bag,
+			"playoff": playoff_bag,
+		})
+	return editions
+
+
+func _pending_stat_bags(unit_id: int, playoff: bool = false) -> Array:
+	var bags: Array = []
+	var stat_key := UnitSeasonStatsScript.KEY_PLAYOFF if playoff else UnitSeasonStatsScript.KEY
+	for record in _pending_history:
+		if typeof(record) != TYPE_DICTIONARY or str(record.get("kind", "")) != "tournament_season":
+			continue
+		if int(record.get("unit_id", 0)) != unit_id or int(record.get("season", 0)) == season_number:
+			continue
+		var snap: Variant = record.get("unit", {})
+		if typeof(snap) != TYPE_DICTIONARY:
+			continue
+		var bag: Variant = (snap as Dictionary).get(stat_key, {})
 		if typeof(bag) == TYPE_DICTIONARY and not (bag as Dictionary).is_empty():
 			bags.append(bag)
 	return bags

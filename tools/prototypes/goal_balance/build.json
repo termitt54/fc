@@ -1,0 +1,11 @@
+{
+  "native_version": "fc-native-5-balanced-shot-prototype",
+  "dll": "tools/.benchmark-runtime/goal-distribution-audit/shotfinal-native/shotfinal_trial.dll",
+  "dll_sha256": "a11e899cb2f6ba1c9699cb32c3b86065a992a4c088d305fd2dd6c61c54d52a31",
+  "changed_sources": [
+    "native/src/action_math.h",
+    "native/src/action_pitch.inc",
+    "native/src/fc_sim_core.cpp"
+  ],
+  "profile": {}
+}

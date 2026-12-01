@@ -78,8 +78,8 @@ static func simulate(
 	_collect_tick(tick, away_id, result.get("away_team", {}))
 	# Before the row is marked played, so a backfill of older games does not
 	# count this match twice.
-	UnitSeasonStatsScript.record_report(unit, home_id, result.get("home_team", {}))
-	UnitSeasonStatsScript.record_report(unit, away_id, result.get("away_team", {}))
+	UnitSeasonStatsScript.record_report(unit, home_id, result.get("home_team", {}), playoff)
+	UnitSeasonStatsScript.record_report(unit, away_id, result.get("away_team", {}), playoff)
 
 	match_row["home_goals"] = home_goals
 	match_row["away_goals"] = away_goals

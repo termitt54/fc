@@ -259,7 +259,7 @@ func tournament_season(head: int, unit_id: int, season: int) -> Dictionary:
 ## skip_season is the live season: it is still on the unit and must not be counted twice.
 func tournament_stat_bags(head: int, unit_id: int, skip_season: int) -> Dictionary:
 	if head <= 0 or unit_id < 1:
-		return DbResult.ok([])
+		return DbResult.ok({"regular": [], "playoff": [], "editions": []})
 	if not _open():
 		return DbResult.fail(_last_error)
 	if not HISTORY.head_exists(_db, head):
@@ -272,7 +272,9 @@ func tournament_stat_bags(head: int, unit_id: int, skip_season: int) -> Dictiona
 	_close()
 	if rows == null:
 		return DbResult.fail(_last_error)
-	var bags: Array = []
+	var regular_bags: Array = []
+	var playoff_bags: Array = []
+	var editions: Array = []
 	var seen: Dictionary = {}
 	for row in rows:
 		var season := int(row.get("season", 0))
@@ -284,9 +286,16 @@ func tournament_stat_bags(head: int, unit_id: int, skip_season: int) -> Dictiona
 			return decoded
 		var snap: Dictionary = decoded.get("data", {})
 		var bag: Variant = snap.get("season_player_stats", {})
-		if typeof(bag) == TYPE_DICTIONARY and not (bag as Dictionary).is_empty():
-			bags.append(bag)
-	return DbResult.ok(bags)
+		var regular_bag: Dictionary = bag if typeof(bag) == TYPE_DICTIONARY else {}
+		var playoff: Variant = snap.get("season_player_stats_playoff", {})
+		var playoff_bag: Dictionary = playoff if typeof(playoff) == TYPE_DICTIONARY else {}
+		if not regular_bag.is_empty():
+			regular_bags.append(regular_bag)
+		if not playoff_bag.is_empty():
+			playoff_bags.append(playoff_bag)
+		if not regular_bag.is_empty() or not playoff_bag.is_empty():
+			editions.append({"season": season, "regular": regular_bag, "playoff": playoff_bag})
+	return DbResult.ok({"regular": regular_bags, "playoff": playoff_bags, "editions": editions})
 
 
 func _decode_tournament_body(raw_body: Variant) -> Dictionary:

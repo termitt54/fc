@@ -6,13 +6,16 @@ const YouthGenerationConfigScript := preload("res://game/youth_generation_config
 const TalentTools := preload("res://game/youth_talent_tools.gd")
 
 const BAND_LABELS := ["20–39", "40–49", "50–59", "60–69", "70–74", "75–79", "80–84", "85–89", "90–94", "95–99", "100"]
-const TALENT_W := 76
-const CELL_W := 80
-const SUM_W := 76
-const GENIUS_W := 100
-const SUMMARY_W := 140
-const ROW_H := 40
-const HEADER_H := 76
+const TALENT_W := 46
+const CELL_W := 64
+const SUM_W := 58
+const GENIUS_W := 68
+const SUMMARY_W := 84
+const SUMMARY_WIDE := 108
+const ROW_H := 26
+const HEADER_BAND := 16
+const HEADER_CELL := 22
+const HEADER_H := HEADER_BAND + HEADER_CELL
 const MEAN_STEP := 0.1
 const PA80_STEP := 0.5
 const METRICS := ["mean", "pa70", "pa80", "pa90", "pa100"]
@@ -81,13 +84,13 @@ func _column_header() -> VBoxContainer:
 	var groups := HBoxContainer.new()
 	groups.add_theme_constant_override("separation", 0)
 	header.add_child(groups)
-	for item in [["ВЕРОЯТНОСТИ РОЖДЕНИЯ · %", CELL_W * 11], ["ИТОГОВЫЕ ПОКАЗАТЕЛИ · − / + И ТОЧНЫЙ ВВОД", SUMMARY_W * 5 + 48], ["КОНТРОЛЬ", GENIUS_W + SUM_W]]:
+	for item in [["Вероятности, %", CELL_W * 11], ["Итоги, − / +", SUMMARY_W * 3 + SUMMARY_WIDE * 2], ["Контроль", GENIUS_W + SUM_W]]:
 		var group := PanelContainer.new()
-		group.custom_minimum_size = Vector2(item[1], 28)
-		group.add_theme_stylebox_override("panel", WeTokens.fill(WeTokens.INSET, 0, 12, 0))
+		group.custom_minimum_size = Vector2(item[1], HEADER_BAND)
+		group.add_theme_stylebox_override("panel", WeTokens.fill(WeTokens.INSET, 0, 4, 0))
 		var label := _header_label(item[0], 0)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 11)
+		label.add_theme_font_size_override("font_size", 10)
 		label.add_theme_color_override("font_color", WeTokens.ACCENT_DIM)
 		group.add_child(label)
 		groups.add_child(group)
@@ -96,19 +99,40 @@ func _column_header() -> VBoxContainer:
 	header.add_child(row)
 	for label in BAND_LABELS:
 		row.add_child(_header_cell(label, CELL_W))
+	var metric_titles := {
+		"mean": "PA ср.",
+		"pa70": "≥70",
+		"pa80": "≥80",
+		"pa90": "≥90",
+		"pa100": "100%",
+	}
+	var metric_hints := {
+		"mean": "Средний потенциал PA, шаг ±0,1",
+		"pa70": "Доля с PA ≥70, шаг ±0,5 п.п.",
+		"pa80": "Доля с PA ≥80, шаг ±0,5 п.п.",
+		"pa90": "Доля с PA ≥90, шаг ±0,01 п.п.",
+		"pa100": "Шанс PA 100, %, шаг ±5% от шанса",
+	}
 	for metric in METRICS:
-		var title := {"mean": "Средний потенциал\nPA · шаг ±0,1", "pa70": "Доля с PA ≥70\nшаг ±0,5 п.п.", "pa80": "Доля с PA ≥80\nшаг ±0,5 п.п.", "pa90": "Доля с PA ≥90\nшаг ±0,01 п.п.", "pa100": "Шанс PA 100, %\nшаг ±5% от шанса"}[metric] as String
-		row.add_child(_header_cell(title, SUMMARY_W + 24 if metric in ["pa90", "pa100"] else SUMMARY_W))
-	var genius_header := _header_cell("PA 100\n1 из N игроков", GENIUS_W)
+		var cell := _header_cell(str(metric_titles[metric]), _summary_width(metric))
+		cell.tooltip_text = str(metric_hints[metric])
+		row.add_child(cell)
+	var genius_header := _header_cell("1 из N", GENIUS_W)
 	genius_header.tooltip_text = "В среднем одно рождение с PA 100 на указанное число игроков. Это пересчёт колонки 100, а не добавочный шанс."
 	row.add_child(genius_header)
-	row.add_child(_header_cell("Сумма\n100%", SUM_W))
+	var sum_header := _header_cell("Σ", SUM_W)
+	sum_header.tooltip_text = "Сумма вероятностей, должна быть 100%"
+	row.add_child(sum_header)
 	return header
+
+
+func _summary_width(metric: String) -> int:
+	return SUMMARY_WIDE if metric in ["pa90", "pa100"] else SUMMARY_W
 
 
 func _header_cell(text: String, width: int) -> PanelContainer:
 	var cell := PanelContainer.new()
-	cell.custom_minimum_size = Vector2(width, 48)
+	cell.custom_minimum_size = Vector2(width, HEADER_CELL)
 	var style := WeTokens.fill(WeTokens.SURFACE_RAISED, 0)
 	style.border_width_bottom = 1
 	style.border_color = WeTokens.BORDER_STRONG
@@ -126,19 +150,29 @@ func _header_label(text: String, width: int) -> Label:
 	label.text = text
 	label.custom_minimum_size = Vector2(width, 0)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 12)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	label.add_theme_font_size_override("font_size", 11)
 	label.add_theme_color_override("font_color", WeTokens.TEXT_MUTED)
 	return label
 
 
 func _style_table() -> void:
-	_rows.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
-	_frozen_rows.add_theme_constant_override("separation", WeTokens.TABLE_ROW_GAP)
+	_rows.add_theme_constant_override("separation", 1)
+	_frozen_rows.add_theme_constant_override("separation", 1)
 	(%TableFrame as PanelContainer).add_theme_stylebox_override("panel", WeTokens.panel(WeTokens.INSET, WeTokens.BORDER_STRONG, 10, 1))
-	(%FrozenHeader as PanelContainer).add_theme_stylebox_override("panel", WeTokens.fill(WeTokens.SURFACE_RAISED, 0))
-	var frozen_title: Label = %FrozenHeader.get_child(0)
+	var frozen_header := %FrozenHeader as PanelContainer
+	frozen_header.custom_minimum_size = Vector2(TALENT_W, HEADER_H)
+	(frozen_header.get_parent() as Control).custom_minimum_size.x = TALENT_W
+	(%TableWidth as ScrollContainer).get_parent().custom_minimum_size.y = HEADER_H
+	frozen_header.add_theme_stylebox_override("panel", WeTokens.fill(WeTokens.SURFACE_RAISED, 0))
+	var frozen_title: Label = frozen_header.get_child(0)
+	frozen_title.text = "Талант"
+	frozen_title.tooltip_text = "Талант страны"
+	frozen_title.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frozen_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	frozen_title.add_theme_color_override("font_color", WeTokens.TEXT_MUTED)
-	frozen_title.add_theme_font_size_override("font_size", 12)
+	frozen_title.add_theme_font_size_override("font_size", 11)
 	for bar in [_table_scroll.get_v_scroll_bar(), _table_scroll.get_h_scroll_bar()]:
 		bar.custom_minimum_size = Vector2(12, 12)
 		bar.add_theme_stylebox_override("scroll", WeTokens.fill(WeTokens.INSET, 5, 0, 0))
@@ -281,7 +315,7 @@ func _build_rows(table: Array) -> void:
 		talent_button.custom_minimum_size = Vector2(TALENT_W, ROW_H)
 		talent_button.focus_mode = Control.FOCUS_NONE
 		talent_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		talent_button.add_theme_font_size_override("font_size", 14)
+		talent_button.add_theme_font_size_override("font_size", 12)
 		talent_button.tooltip_text = "Выбрать строку таланта %d" % talent
 		talent_button.pressed.connect(func(): _talent.value = talent)
 		talent_button.mouse_entered.connect(_hover_row.bind(talent, true))
@@ -307,7 +341,7 @@ func _build_rows(table: Array) -> void:
 		sum_label.custom_minimum_size = Vector2(SUM_W, ROW_H)
 		sum_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sum_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		sum_label.add_theme_font_size_override("font_size", 13)
+		sum_label.add_theme_font_size_override("font_size", 11)
 		row.add_child(sum_label)
 		_rows.add_child(panel)
 		_cells.append(edits)
@@ -321,18 +355,18 @@ func _build_rows(table: Array) -> void:
 
 func _make_summary_control(talent: int, metric: String) -> HBoxContainer:
 	var box := HBoxContainer.new()
-	box.custom_minimum_size = Vector2(SUMMARY_W + 24 if metric in ["pa90", "pa100"] else SUMMARY_W, ROW_H)
-	box.add_theme_constant_override("separation", 3)
+	box.custom_minimum_size = Vector2(_summary_width(metric), ROW_H)
+	box.add_theme_constant_override("separation", 1)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	var buttons: Array = []
 	for text in ["−", "+"]:
 		var button := Button.new()
 		button.text = text
-		button.custom_minimum_size = Vector2(26, 28)
+		button.custom_minimum_size = Vector2(16, 18)
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		button.focus_mode = Control.FOCUS_NONE
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		button.add_theme_font_size_override("font_size", 15)
+		button.add_theme_font_size_override("font_size", 12)
 		button.add_theme_color_override("font_color", WeTokens.TEXT)
 		button.add_theme_stylebox_override("normal", WeTokens.fill(Color(1, 1, 1, 0.035), 5))
 		button.add_theme_stylebox_override("hover", WeTokens.fill(WeTokens.ACCENT_SOFT, 5))
@@ -342,15 +376,15 @@ func _make_summary_control(talent: int, metric: String) -> HBoxContainer:
 		buttons.append(button)
 	var edit := LineEdit.new()
 	edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	edit.custom_minimum_size = Vector2(94 if metric in ["pa90", "pa100"] else 70, 32)
+	edit.custom_minimum_size = Vector2(68 if metric in ["pa90", "pa100"] else 46, ROW_H - 4)
 	edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	edit.max_length = 16
 	edit.set_meta("summary_talent", talent)
 	edit.set_meta("summary_metric", metric)
-	edit.add_theme_font_size_override("font_size", 12)
+	edit.add_theme_font_size_override("font_size", 11)
 	edit.add_theme_color_override("font_color", WeTokens.TEXT)
-	edit.add_theme_stylebox_override("normal", WeTokens.fill(Color(0, 0, 0, 0), 5))
-	edit.add_theme_stylebox_override("focus", WeTokens.panel(WeTokens.ACCENT_SOFT, WeTokens.BORDER_FOCUS, 5, 0))
+	edit.add_theme_stylebox_override("normal", WeTokens.fill(Color(0, 0, 0, 0), 3))
+	edit.add_theme_stylebox_override("focus", WeTokens.panel(WeTokens.ACCENT_SOFT, WeTokens.BORDER_FOCUS, 3, 0))
 	box.add_child(buttons[0])
 	box.add_child(edit)
 	box.add_child(buttons[1])
@@ -476,18 +510,18 @@ func _apply_summary(talent: int, metric: String, value: float) -> bool:
 
 func _make_edit(talent: int, column: int, tenths: int) -> LineEdit:
 	var edit := LineEdit.new()
-	edit.custom_minimum_size = Vector2(CELL_W, 32)
+	edit.custom_minimum_size = Vector2(CELL_W, ROW_H - 4)
 	edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	edit.text = _display_units(tenths)
 	edit.set_meta("display_text", edit.text)
 	edit.tooltip_text = "Точное значение: %s%%. При редактировании показана полная точность." % _format_tenths(tenths)
 	edit.max_length = 10
-	edit.add_theme_font_size_override("font_size", 12)
+	edit.add_theme_font_size_override("font_size", 11)
 	edit.add_theme_color_override("font_color", WeTokens.TEXT)
 	edit.add_theme_color_override("font_placeholder_color", WeTokens.TEXT_DIM)
-	edit.add_theme_stylebox_override("normal", WeTokens.fill(Color(0, 0, 0, 0), 5))
-	edit.add_theme_stylebox_override("focus", WeTokens.panel(WeTokens.ACCENT_SOFT, WeTokens.BORDER_FOCUS, 5, 0))
+	edit.add_theme_stylebox_override("normal", WeTokens.fill(Color(0, 0, 0, 0), 3))
+	edit.add_theme_stylebox_override("focus", WeTokens.panel(WeTokens.ACCENT_SOFT, WeTokens.BORDER_FOCUS, 3, 0))
 	edit.set_meta("talent", talent)
 	edit.set_meta("column", column)
 	edit.set_meta("tenths", tenths)
