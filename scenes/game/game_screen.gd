@@ -2545,7 +2545,10 @@ func _preview_chance_text(chance: float) -> String:
 
 
 func _build_history_view(unit: Dictionary) -> void:
+	var cup := _history_is_cup(unit)
 	var entries := _history_entries(unit.get("winners", []))
+	if cup:
+		entries = _cup_history_entries(unit, entries)
 	if entries.is_empty():
 		_content.add_child(_hint_label("История победителей пуста — новый турнир, сезон только начался."))
 		return
@@ -2562,22 +2565,55 @@ func _build_history_view(unit: Dictionary) -> void:
 	)
 	_content.add_child(tabs)
 
+	var show_regular := not cup and not NationalTeams.is_unit(unit)
 	var row := _history_split()
 	if _history_tab == 0:
-		row.add_child(_history_medal_card(unit, "Плей-офф", _history_medal_rows(entries, "playoff"), true))
-		if not NationalTeams.is_unit(unit):
+		row.add_child(_history_medal_card(unit, "Плей-офф", _history_medal_rows(entries, "playoff"), true, 2 if cup else 3))
+		if show_regular:
 			row.add_child(_history_medal_card(unit, "Регулярный сезон", _history_medal_rows(entries, "regular"), false))
 	else:
-		var playoff_card := _history_season_card(unit, "Плей-офф", entries, "playoff", 4, true)
-		playoff_card.size_flags_stretch_ratio = 4.0
-		var regular_card := _history_season_card(unit, "Регулярный сезон", entries, "regular", 3, false)
-		regular_card.size_flags_stretch_ratio = 3.0
+		var playoff_card := _history_season_card(unit, "Плей-офф", entries, "playoff", 2 if cup else 4, true)
+		playoff_card.size_flags_stretch_ratio = 1.0 if cup else 4.0
 		row.add_child(playoff_card)
-		if not NationalTeams.is_unit(unit):
+		if show_regular:
+			var regular_card := _history_season_card(unit, "Регулярный сезон", entries, "regular", 3, false)
+			regular_card.size_flags_stretch_ratio = 3.0
 			row.add_child(regular_card)
-		else:
-			regular_card.free()
 	_content.add_child(row)
+
+
+func _history_is_cup(unit: Dictionary) -> bool:
+	return str(unit.get("unit_kind", "")) == "CUP" or str(unit.get("competition_type", "")) == "CUP" or unit.has("cup_state")
+
+
+func _cup_history_entries(unit: Dictionary, entries: Array) -> Array:
+	var result: Array = []
+	for entry in entries:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var copy: Dictionary = entry.duplicate(true)
+		var playoff: Array = copy.get("playoff", []) if typeof(copy.get("playoff")) == TYPE_ARRAY else []
+		if playoff.is_empty() and int(copy.get("club_id", 0)) > 0:
+			playoff = [{"place": 1, "club_id": int(copy.get("club_id", 0)), "club_name": str(copy.get("club_name", ""))}]
+		var has_second := false
+		var champion_id := int(copy.get("club_id", 0))
+		for row in playoff:
+			if typeof(row) != TYPE_DICTIONARY:
+				continue
+			if int(row.get("place", 0)) == 1:
+				champion_id = int(row.get("club_id", champion_id))
+			if int(row.get("place", 0)) == 2 and int(row.get("club_id", 0)) > 0:
+				has_second = true
+		if not has_second:
+			var loser := CupCompetition.finalist(unit, champion_id)
+			if loser > 0:
+				var clubs: Dictionary = unit.get("clubs_by_id", {})
+				var identity: Dictionary = clubs.get(loser, clubs.get(str(loser), {}))
+				playoff.append({"place": 2, "club_id": loser, "club_name": str(identity.get("name", ""))})
+		copy["playoff"] = playoff
+		copy["regular"] = []
+		result.append(copy)
+	return result
 
 
 func _history_entries(winners: Array) -> Array:
@@ -2690,19 +2726,19 @@ func _history_band(title: String, playoff: bool) -> PanelContainer:
 	return band
 
 
-func _history_medal_card(unit: Dictionary, title: String, rows: Array, playoff: bool) -> PanelContainer:
+func _history_medal_card(unit: Dictionary, title: String, rows: Array, playoff: bool, places: int = 3) -> PanelContainer:
 	var root := _history_card(title, playoff)
 	var panel := root.get_parent() as PanelContainer
 	if rows.is_empty():
 		root.add_child(_history_empty("Пока нет призёров"))
 		return panel
-	root.add_child(_history_medal_header())
+	root.add_child(_history_medal_header(places))
 	for i in rows.size():
-		root.add_child(_history_medal_row(unit, rows[i], i + 1, i % 2 == 1))
+		root.add_child(_history_medal_row(unit, rows[i], i + 1, i % 2 == 1, places))
 	return panel
 
 
-func _history_medal_header() -> PanelContainer:
+func _history_medal_header(places: int = 3) -> PanelContainer:
 	var row := _standings_row_panel(WeTokens.table_header(8, 4))
 	var cols := _history_medal_line()
 	row.add_child(cols)
@@ -2711,7 +2747,8 @@ func _history_medal_header() -> PanelContainer:
 	cols.add_child(_history_stat("Команда", 0, WeTokens.TEXT_DIM, false, true, HORIZONTAL_ALIGNMENT_LEFT))
 	cols.add_child(_history_medal_heading("З", 1, "Золото"))
 	cols.add_child(_history_medal_heading("С", 2, "Серебро"))
-	cols.add_child(_history_medal_heading("Б", 3, "Бронза"))
+	if places > 2:
+		cols.add_child(_history_medal_heading("Б", 3, "Бронза"))
 	return row
 
 
@@ -2722,7 +2759,7 @@ func _history_medal_heading(text: String, place: int, hint: String) -> Label:
 	return label
 
 
-func _history_medal_row(unit: Dictionary, row: Dictionary, rank: int, alternate: bool) -> PanelContainer:
+func _history_medal_row(unit: Dictionary, row: Dictionary, rank: int, alternate: bool, places: int = 3) -> PanelContainer:
 	var line := _standings_row_panel(WeTokens.table_row(alternate))
 	var cols := _history_medal_line()
 	line.add_child(cols)
@@ -2732,7 +2769,8 @@ func _history_medal_row(unit: Dictionary, row: Dictionary, rank: int, alternate:
 	cols.add_child(_history_name_link(unit, row))
 	cols.add_child(_history_medal_count(int(row.get("gold", 0)), 1))
 	cols.add_child(_history_medal_count(int(row.get("silver", 0)), 2))
-	cols.add_child(_history_medal_count(int(row.get("bronze", 0)), 3))
+	if places > 2:
+		cols.add_child(_history_medal_count(int(row.get("bronze", 0)), 3))
 	return line
 
 

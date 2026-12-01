@@ -61,6 +61,10 @@ func _run() -> void:
 	_assert(completed["cup_state"]["stages"][0]["entrants"].size() == 16, "Низший дивизион входит первым")
 	_assert(completed["cup_state"]["stages"][1]["entrants"].size() == 16, "Восемь победителей и восемь новых клубов")
 	_assert(completed["winners"].size() == 1, "История чемпиона записана")
+	var podium: Array = completed["winners"][0]["playoff"]
+	_assert(podium.size() == 2 and int(podium[0]["place"]) == 1 and int(podium[1]["place"]) == 2, "Финал присуждает первое и второе места")
+	_assert(int(podium[0]["club_id"]) == int(completed["cup_state"]["champion_id"]) and int(podium[1]["club_id"]) > 0 and int(podium[1]["club_id"]) != int(podium[0]["club_id"]), "Второе место занимает проигравший финала")
+	_assert((completed["winners"][0]["regular"] as Array).is_empty(), "У кубка нет регулярного сезона")
 	_assert(var_to_bytes([lower, upper]) == before, "Розыгрыш не меняет дивизионы")
 	var ids := {}
 	var occupancy := {}
@@ -207,19 +211,12 @@ func _integration() -> void:
 	add_child(dialog)
 	dialog.open_editor(cup["data"], repo.get_by_competition(competition_id)["data"])
 	_assert(dialog._stages.size() == 1, "Редактор загрузил этап")
-	dialog._pick(0)
-	_assert(dialog._picker.visible and dialog._picker._clubs.size() == 4, "Выбор команд открывает клубы исходного дивизиона")
-	_assert(dialog._picker.top_level and dialog._picker.z_index > dialog.z_index, "Окно выбора команд выше родительского окна и доступно для нажатий")
-	var picker_args := OS.get_cmdline_user_args()
-	if picker_args.size() >= 2 and picker_args[0] == "--picker-preview" and DisplayServer.get_name() != "headless":
-		dialog.theme = load("res://ui/theme/app_theme.tres")
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(picker_args[1])
-	dialog._picker._selected[int(club_ids[0])] = true
-	dialog._picker._on_confirm()
-	_assert(bool(dialog._stages[0]["selected_only"]) and dialog._stages[0]["club_ids"] == [club_ids[0]], "Выбранные команды возвращаются в черновик этапа")
-	dialog._picker.close()
+	_assert(dialog._stages[0]["entries"].size() == 1, "Места дивизиона собраны в одну строку")
+	var entry: Dictionary = dialog._stages[0]["entries"][0]
+	_assert(int(entry["unit_id"]) == int(division["data"]["id"]) and int(entry["place_from"]) == 1 and int(entry["place_to"]) == 4, "Строка хранит места 1–4 исходного дивизиона")
+	dialog._add_entry(0)
+	_assert(dialog._stages[0]["entries"].size() == 2 and int(dialog._stages[0]["entries"][1]["unit_id"]) == 0, "Новая строка мест ждёт выбора дивизиона")
+	dialog._remove_entry(0, 1)
 	var args := OS.get_cmdline_user_args()
 	if args.size() >= 2 and args[0] == "--preview" and DisplayServer.get_name() != "headless":
 		dialog.theme = load("res://ui/theme/app_theme.tres")

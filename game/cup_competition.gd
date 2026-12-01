@@ -241,17 +241,7 @@ static func after_day(cup: Dictionary, units: Array, day: int, next_id: int) -> 
 	else:
 		output = current.get("byes", []).duplicate()
 		for pair in current.get("pairs", []):
-			var hg := 0
-			var ag := 0
-			var winner := 0
-			for m in current["matches"]:
-				if int(m.get("cup_pair", -1)) != int(pair["index"]):
-					continue
-				var home_first := int(m["home_id"]) == int(pair["home"])
-				hg += int(m.get("home_goals", 0)) if home_first else int(m.get("away_goals", 0))
-				ag += int(m.get("away_goals", 0)) if home_first else int(m.get("home_goals", 0))
-				winner = int(m.get("winner_id", 0))
-			output.append(int(pair["home"]) if hg > ag else (int(pair["away"]) if ag > hg else winner))
+			output.append(_pair_winner(current, pair))
 	current["outputs"] = output
 	current["complete"] = true
 	state["outputs"] = output
@@ -262,9 +252,11 @@ static func after_day(cup: Dictionary, units: Array, day: int, next_id: int) -> 
 	state["finished"] = true
 	state["champion_id"] = int(output[0]) if not output.is_empty() else 0
 	var champion := int(state["champion_id"])
-	var clubs: Dictionary = cup.get("clubs_by_id", {})
-	var identity: Dictionary = clubs.get(champion, clubs.get(str(champion), {}))
-	var entry := {"season": int(state["season"]), "club_id": champion, "club_name": str(identity.get("name", "")), "place": 1, "playoff": [{"club_id": champion, "club_name": str(identity.get("name", "")), "place": 1}], "regular": []}
+	var playoff := [_place_row(cup, champion, 1)]
+	var runner := _runner_up(current, champion)
+	if runner > 0:
+		playoff.append(_place_row(cup, runner, 2))
+	var entry := {"season": int(state["season"]), "club_id": champion, "club_name": str(playoff[0].get("club_name", "")), "place": 1, "playoff": playoff, "regular": []}
 	var history: Array = cup.get("winners", [])
 	history.append(entry)
 	cup["winners"] = history
@@ -338,6 +330,86 @@ static func _schedule(cup: Dictionary, units: Array, spec: Dictionary, entrants:
 				current["matches"].append(m.duplicate(true))
 				cup["matches"].append(m)
 	return next_id
+
+static func _pair_winner(current: Dictionary, pair: Dictionary) -> int:
+	var hg := 0
+	var ag := 0
+	var winner := 0
+	for match_row in current.get("matches", []):
+		if int(match_row.get("cup_pair", -1)) != int(pair.get("index", -2)):
+			continue
+		var home_first := int(match_row.get("home_id", 0)) == int(pair.get("home", 0))
+		hg += int(match_row.get("home_goals", 0)) if home_first else int(match_row.get("away_goals", 0))
+		ag += int(match_row.get("away_goals", 0)) if home_first else int(match_row.get("home_goals", 0))
+		winner = int(match_row.get("winner_id", 0))
+	var home := int(pair.get("home", 0))
+	var away := int(pair.get("away", 0))
+	return home if hg > ag else (away if ag > hg else winner)
+
+
+static func _runner_up(current: Dictionary, champion_id: int) -> int:
+	if champion_id < 1 or str(current.get("kind", "")) != "KNOCKOUT":
+		return 0
+	for pair in current.get("pairs", []):
+		if _pair_winner(current, pair) != champion_id:
+			continue
+		var home := int(pair.get("home", 0))
+		var away := int(pair.get("away", 0))
+		var loser := away if champion_id == home else home
+		if loser > 0 and loser != champion_id:
+			return loser
+	return 0
+
+
+static func finalist(unit: Dictionary, champion_id: int) -> int:
+	if champion_id < 1:
+		return 0
+	var by_round := {}
+	var max_round := -1
+	for match_row in unit.get("matches", []):
+		if typeof(match_row) != TYPE_DICTIONARY:
+			continue
+		if str(match_row.get("stage", "")) != "CUP_KNOCKOUT" or not bool(match_row.get("played", false)):
+			continue
+		var round_no := int(match_row.get("cup_round", 0))
+		max_round = maxi(max_round, round_no)
+		if not by_round.has(round_no):
+			by_round[round_no] = {}
+		var pairs: Dictionary = by_round[round_no]
+		var index := int(match_row.get("cup_pair", 0))
+		if not pairs.has(index):
+			pairs[index] = []
+		(pairs[index] as Array).append(match_row)
+	if max_round < 0:
+		return 0
+	var last: Dictionary = by_round[max_round]
+	if last.size() != 1:
+		return 0
+	var matches: Array = last.values()[0]
+	var home := 0
+	var away := 0
+	var pair_index := 0
+	for match_row in matches:
+		pair_index = int(match_row.get("cup_pair", 0))
+		if int(match_row.get("cup_leg", 0)) == 0:
+			home = int(match_row.get("home_id", 0))
+			away = int(match_row.get("away_id", 0))
+	if home < 1 and not matches.is_empty():
+		home = int(matches[0].get("home_id", 0))
+		away = int(matches[0].get("away_id", 0))
+	var winner := _pair_winner({"matches": matches}, {"index": pair_index, "home": home, "away": away})
+	if winner != champion_id and home != champion_id and away != champion_id:
+		return 0
+	if winner < 1:
+		winner = champion_id
+	return away if winner == home else home
+
+
+static func _place_row(cup: Dictionary, club_id: int, place: int) -> Dictionary:
+	var clubs: Dictionary = cup.get("clubs_by_id", {})
+	var identity: Dictionary = clubs.get(club_id, clubs.get(str(club_id), {}))
+	return {"club_id": club_id, "club_name": str(identity.get("name", "")), "place": place}
+
 
 static func _score(cup: Dictionary, id: int, mode: String) -> float:
 	var clubs: Dictionary = cup.get("clubs_by_id", {})

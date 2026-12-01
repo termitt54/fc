@@ -514,8 +514,19 @@ func _make_unit_card(unit: Dictionary, kind_index: int) -> PanelContainer:
 		cup_name.text = unit_name
 		cup_name.text_changed.connect(func(t): _on_unit_name_changed(unit_id, t))
 		body.add_child(cup_name)
+		var cup_config := CupFormatRepository.new().get_config(unit_id)
+		var round_count := (cup_config.get("stages", []) as Array).size()
+		var cup_status := Label.new()
+		cup_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cup_status.add_theme_font_size_override("font_size", 12)
+		cup_status.add_theme_color_override("font_color", WeTokens.TEXT_DIM)
+		cup_status.text = "Раунды не собраны. Откройте конструктор и укажите места из дивизионов." if round_count == 0 else "Раундов: %d. В каждом раунде задаются места из дивизионов." % round_count
+		body.add_child(cup_status)
 		var configure := Button.new()
-		configure.text = "Настроить этапы, участников и жеребьёвку"
+		configure.set_script(BUTTON_SCRIPT)
+		configure.kind = WeButton.Kind.PRIMARY
+		configure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		configure.text = "Собрать кубок" if round_count == 0 else "Изменить раунды"
 		configure.pressed.connect(func(): _cup_dialog.open_editor(unit, _units))
 		body.add_child(configure)
 		body.add_child(_make_unit_section("Дисциплина", _make_discipline_row(unit_id, unit)))
